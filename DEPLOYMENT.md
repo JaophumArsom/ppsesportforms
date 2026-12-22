@@ -78,6 +78,8 @@ git push origin main
 
 `API_PROVIDER = 'firestore'` → สมัคร/ติดตาม/สถิติผ่าน Firestore transaction + `firestore.rules` โดยตรง (Spark ฟรี ไม่ต้องใช้ `api/` หรือ `functions/`)
 
+> **สำคัญ:** อย่า deploy `functions/` ที่มี Firestore trigger พร้อมกับโหมดนี้ เพราะตัวนับจำนวนรับ/สถิติจะถูกปรับซ้ำ (deploy.yml ไม่ได้ deploy functions อยู่แล้ว)
+
 > ข้อมูล Local (IndexedDB) เดิมไม่ซิงก์ขึ้น Firestore อัตโนมัติ ต้องสร้างเกม/กิจกรรมใหม่บนระบบออนไลน์
 
 ---
