@@ -21,11 +21,26 @@ function canRefresh() {
   return true;
 }
 
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Live sync timeout')), ms)),
+  ]);
+}
+
 async function refreshNow() {
-  await SettingsService.preload();
-  SettingsService.applyTheme();
+  try {
+    await withTimeout(SettingsService.preload(), 6000);
+    SettingsService.applyTheme();
+  } catch (error) {
+    console.warn('[PPS live] settings refresh timed out', error);
+  }
   document.dispatchEvent(new CustomEvent('app:data-changed'));
-  await window.__ppsRouter?.handle();
+  try {
+    await withTimeout(window.__ppsRouter?.handle() ?? Promise.resolve(), 10000);
+  } catch (error) {
+    console.warn('[PPS live] view refresh timed out', error);
+  }
 }
 
 function scheduleRefresh() {

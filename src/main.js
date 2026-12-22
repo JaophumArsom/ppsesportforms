@@ -142,7 +142,7 @@ async function boot() {
         'ไม่สามารถเชื่อมต่อ Firebase ได้ กรุณาตรวจสอบอินเทอร์เน็ตและการตั้งค่า Firestore ใน Firebase Console',
       );
       try {
-        await SettingsService.preload();
+        await withTimeout(SettingsService.preload(), 8000, 'Firestore settings timeout');
       } catch (error) {
         // Firestore may be temporarily unreachable; boot with defaults and
         // let the onSnapshot listeners refresh settings once it reconnects.
@@ -160,7 +160,7 @@ async function boot() {
 
     const router = new Router({ routes, outlet: document.getElementById('app') });
     window.__ppsRouter = router;
-    await router.start();
+    await withTimeout(router.start(), 15000, 'ไม่สามารถโหลดข้อมูลจาก Firestore ได้ กรุณาตรวจสอบการเชื่อมต่อและ rules');
     registerServiceWorker();
     document.body.classList.add('app-ready');
   } catch (error) {
