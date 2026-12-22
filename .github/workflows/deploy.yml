@@ -38,13 +38,23 @@ jobs:
           fi
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/service-account.json"
 
-      - name: Deploy Hosting + Firestore rules/indexes + Storage rules
+      - name: Deploy Hosting + Firestore rules/indexes
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/service-account.json
           FIREBASE_PROJECT_ID: ppsesportforms
-        run: npx --yes --package=firebase-tools firebase deploy --only hosting,firestore:rules,firestore:indexes,storage --project ppsesportforms
+        run: npx --yes --package=firebase-tools firebase deploy --only hosting,firestore:rules,firestore:indexes --project ppsesportforms
+
+      # Storage rules are optional: uploading admin images needs Firebase Storage
+      # enabled in the console, but registration/tracking works without it.
+      - name: Deploy Storage rules (optional)
+        continue-on-error: true
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/service-account.json
+          FIREBASE_PROJECT_ID: ppsesportforms
+        run: npx --yes --package=firebase-tools firebase deploy --only storage --project ppsesportforms
 
       - name: Grant admin claim (optional)
+        if: always()
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/service-account.json
           FIREBASE_PROJECT_ID: ppsesportforms

@@ -58,7 +58,7 @@ export const directGateway = {
     }
 
     try {
-      const { db, f } = await getFirebase();
+      const { db, firestoreMod: f } = await getFirebase();
       const result = await f.runTransaction(db, async (tx) => {
         const activityRef = f.doc(db, 'activities', String(activityId));
         const activitySnap = await tx.get(activityRef);
@@ -203,7 +203,7 @@ export const directGateway = {
       throw new ApplicationError('กรุณากรอกรหัสใบสมัครและรหัสติดตาม');
     }
     try {
-      const { db, f } = await getFirebase();
+      const { db, firestoreMod: f } = await getFirebase();
       const hash = await hashTrackingSecret(cleanCode, cleanSecret);
       const snapshot = await f.getDoc(f.doc(db, 'tracking', hash));
       if (!snapshot.exists()) {
@@ -228,7 +228,7 @@ export const directGateway = {
 
   async publicStats() {
     try {
-      const { db, f } = await getFirebase();
+      const { db, firestoreMod: f } = await getFirebase();
       const snapshot = await f.getDoc(f.doc(db, 'stats', 'public'));
       const data = snapshot.exists() ? snapshot.data() : {};
       return {
