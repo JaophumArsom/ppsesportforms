@@ -1,0 +1,24 @@
+# dependencies
+node_modules/
+functions/node_modules/
+
+# deployment / tooling
+.vercel/
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+*.log
+
+# secrets & environment
+.env
+.env.*
+!.env.example
+serviceAccount*.json
+*-service-account*.json
+functions/.runtimeconfig.json
+
+# generated / local
+.DS_Store
+Thumbs.db
+coverage/

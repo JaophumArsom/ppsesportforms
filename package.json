@@ -1,0 +1,18 @@
+{
+  "name": "pps-esports-local",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PPS ESPORTS LOCAL · local-first esports activity & registration platform for Pichitpittayakom School",
+  "scripts": {
+    "start": "node server.js",
+    "precache": "node scripts/generate-precache.mjs",
+    "check": "node scripts/check-project.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

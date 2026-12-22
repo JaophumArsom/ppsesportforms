@@ -1,0 +1,57 @@
+name: Deploy Firebase
+
+# One push to main deploys the static site, Firestore rules/indexes and
+# Storage rules, and refreshes the admin claim. No local CLI steps required.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check syntax + imports
+        run: npm run check
+
+      - name: Prepare service account
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::Set FIREBASE_SERVICE_ACCOUNT in GitHub → Settings → Secrets and variables → Actions"
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/service-account.json"
+
+      - name: Deploy Hosting + Firestore rules/indexes + Storage rules
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/service-account.json
+          FIREBASE_PROJECT_ID: ppsesportforms
+        run: npx --yes --package=firebase-tools firebase deploy --only hosting,firestore:rules,firestore:indexes,storage --project ppsesportforms
+
+      - name: Grant admin claim (optional)
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/service-account.json
+          FIREBASE_PROJECT_ID: ppsesportforms
+          ADMIN_UID: ${{ secrets.ADMIN_UID }}
+        run: |
+          if [ -n "$ADMIN_UID" ]; then
+            node functions/scripts/grant-admin.mjs "$ADMIN_UID"
+          else
+            echo "ADMIN_UID secret not set; skipping claim refresh."
+          fi

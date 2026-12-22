@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="th" data-accent="electric">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ระบบสมัครร่วมกิจกรรม · PPS ESPORTS</title>
+  <meta name="description" content="ระบบสมัครร่วมกิจกรรม E-Sports ของทีม PPS ESPORTS โรงเรียนพิจิตรพิทยาคม สมัครกิจกรรมและติดตามใบสมัครได้ในที่เดียว">
+  <meta name="theme-color" content="#F5F8FF">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/team-logo-32.png?v=2">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/team-logo-16.png?v=2">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/team-logo-192.png?v=2">
+  <link rel="shortcut icon" href="assets/team-logo-32.png?v=2">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/team-logo-192.png?v=2">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="src/styles/main.css">
+</head>
+<body>
+  <div id="route-progress" class="route-progress" aria-hidden="true"><span></span></div>
+
+  <div id="app">
+    <div class="boot-screen">
+      <div class="boot-glow" aria-hidden="true"></div>
+      <div class="boot-brand">
+        <img class="boot-mark" src="assets/team-logo-512.png" alt="" width="54" height="54">
+        <div>
+          <p class="boot-eyebrow">PICHITPITTAYAKOM SCHOOL</p>
+          <h1 class="boot-title">PPS <span>ESPORTS</span></h1>
+        </div>
+      </div>
+      <div class="boot-loader" role="status" aria-label="กำลังโหลดระบบ">
+        <span></span>
+      </div>
+      <p class="boot-note">LOCAL-FIRST E-SPORTS PLATFORM</p>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="false"></div>
+
+  <noscript>
+    <div class="noscript-warning">
+      ระบบนี้ต้องเปิดใช้งาน JavaScript กรุณาเปิด JavaScript ในเบราว์เซอร์แล้วลองใหม่อีกครั้ง
+    </div>
+  </noscript>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

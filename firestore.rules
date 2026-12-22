@@ -1,0 +1,165 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null && request.auth.token.admin == true;
+    }
+
+    function isPublic() {
+      return request.auth == null;
+    }
+
+    function isValidStatus(value) {
+      return value in ['pending', 'approved', 'reviewing', 'waitlisted', 'rejected'];
+    }
+
+    function isPublished() {
+      return resource.data.status == 'published';
+    }
+
+    // Public submission may only increment the seat counter and one status
+    // counter by exactly 1, and never exceed the activity's registration limit.
+    function isRegistrationCounterUpdate(before, after) {
+      let keys = after.diff(before).affectedKeys();
+      let pendingOk = keys.hasOnly(['registrationCount', 'pendingCount'])
+        && after.registrationCount == before.get('registrationCount', 0) + 1
+        && after.pendingCount == before.get('pendingCount', 0) + 1;
+      let approvedOk = keys.hasOnly(['registrationCount', 'approvedCount'])
+        && after.registrationCount == before.get('registrationCount', 0) + 1
+        && after.approvedCount == before.get('approvedCount', 0) + 1;
+      let limit = before.get('registrationLimit', 0);
+      let withinLimit = limit == null || limit <= 0 || after.registrationCount <= limit;
+      return (pendingOk || approvedOk) && withinLimit;
+    }
+
+    function publicStatsIncrement() {
+      let allowed = ['total', 'approved', 'pending', 'reviewing', 'waitlisted', 'rejected', 'individuals', 'teams', 'applicants'];
+      let before = resource == null ? {} : resource.data;
+      let after = request.resource.data;
+      let statusOk = (after.get('approved', 0) - before.get('approved', 0) >= 0 && after.get('approved', 0) - before.get('approved', 0) <= 1)
+        && (after.get('pending', 0) - before.get('pending', 0) >= 0 && after.get('pending', 0) - before.get('pending', 0) <= 1)
+        && (after.get('reviewing', 0) - before.get('reviewing', 0) >= 0 && after.get('reviewing', 0) - before.get('reviewing', 0) <= 1)
+        && (after.get('waitlisted', 0) - before.get('waitlisted', 0) >= 0 && after.get('waitlisted', 0) - before.get('waitlisted', 0) <= 1)
+        && (after.get('rejected', 0) - before.get('rejected', 0) >= 0 && after.get('rejected', 0) - before.get('rejected', 0) <= 1);
+      return after.keys().hasOnly(allowed)
+        && after.total == before.get('total', 0) + 1
+        && statusOk
+        && after.get('individuals', 0) + after.get('teams', 0) == before.get('individuals', 0) + before.get('teams', 0) + 1
+        && after.applicants - before.get('applicants', 0) >= 1
+        && after.applicants - before.get('applicants', 0) <= 30;
+    }
+
+    // Public catalogue. Admins can read drafts too.
+    match /activities/{activityId} {
+      allow read: if isPublished() || isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isPublic()
+        && isRegistrationCounterUpdate(resource.data, request.resource.data)
+      );
+    }
+
+    match /games/{gameId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /announcements/{announcementId} {
+      allow read: if isPublished() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Settings contain public branding + registration preferences.
+    match /settings/{key} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Applications contain personal data: admin-only reads.
+    // Public users can only create their own application once through the
+    // validated transaction (client SDK + these rules).
+    match /applications/{applicationId} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isAdmin() || (
+        isPublic()
+        && request.resource.data.keys().hasAll([
+          'code', 'activityId', 'activityTitle', 'type', 'status',
+          'personKeys', 'secretHash', 'submittedAt', 'source', 'isDemo'
+        ])
+        && request.resource.data.code is string
+        && request.resource.data.code.matches('^PPS-[0-9]{4}-[A-Z2-9]{4}$')
+        && request.resource.data.secretHash is string
+        && request.resource.data.secretHash.size() == 64
+        && request.resource.data.personKeys is list
+        && request.resource.data.personKeys.size() >= 1
+        && request.resource.data.personKeys.size() <= 30
+        && request.resource.data.isDemo == false
+        && request.resource.data.source == 'online'
+        && isValidStatus(request.resource.data.status)
+        && get(/databases/$(database)/documents/activities/$(request.resource.data.activityId)).data.status == 'published'
+      );
+    }
+
+    // Tracking projection: no personal data, keyed by SHA-256(code:secret).
+    match /tracking/{trackingHash} {
+      allow read: if true;
+      allow create: if isAdmin() || (
+        isPublic()
+        && request.resource.data.keys().hasOnly([
+          'code', 'activityTitle', 'gameName', 'type', 'status',
+          'adminNote', 'submittedAt', 'reviewedAt', 'isDemo'
+        ])
+        && isValidStatus(request.resource.data.status)
+        && request.resource.data.code is string
+      );
+      allow update, delete: if isAdmin();
+    }
+
+    // Duplicate-prevention locks. get only for public transactions; no listing.
+    match /applicationDedupe/{dedupeKey} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if isAdmin() || (
+        isPublic()
+        && request.resource.data.keys().hasOnly(['activityId', 'studentId', 'applicationId', 'createdAt'])
+        && request.resource.data.activityId is string
+        && request.resource.data.studentId is string
+        && request.resource.data.applicationId is string
+      );
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    match /applicationCodes/{code} {
+      allow get: if isAdmin() || isPublic();
+      allow list: if isAdmin();
+      allow create: if isAdmin() || (
+        isPublic()
+        && request.resource.data.keys().hasOnly(['applicationId', 'code', 'createdAt'])
+        && request.resource.data.applicationId is string
+      );
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // Public aggregate counters for the landing page.
+    match /stats/{key} {
+      allow read: if true;
+      allow create, update: if isAdmin() || (isPublic() && key == 'public' && publicStatsIncrement());
+      allow delete: if isAdmin();
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /admins/{uid} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+  }
+}

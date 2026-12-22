@@ -1,0 +1,171 @@
+/* ============================================================
+   PPS ESPORTS · Light Theme Polish
+   Surface, shadow and contrast refinements applied on top of the
+   converted component styles.
+   ============================================================ */
+
+/* ----------------------------- surfaces ----------------------------- */
+
+.panel {
+  background: #FFFFFF;
+  box-shadow: 0 14px 34px -30px rgba(16, 37, 74, 0.28);
+}
+
+.site-header {
+  background: rgba(255, 255, 255, 0.86);
+}
+
+.admin-topbar {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.admin-sidebar {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.site-footer {
+  background: #EEF4FF;
+}
+
+.ticker {
+  background: #EEF5FF;
+}
+
+.modal__panel {
+  background: #FFFFFF;
+  box-shadow: 0 30px 80px -35px rgba(16, 37, 74, 0.4);
+}
+
+.modal__foot {
+  background: #F7FAFF;
+}
+
+.toast {
+  background: #FFFFFF;
+  box-shadow: var(--shadow);
+}
+
+.input {
+  background: #FBFDFF;
+}
+
+.input:focus {
+  background: #FFFFFF;
+}
+
+.data-table th {
+  background: #EEF4FF;
+  color: #51627E;
+}
+
+.select option {
+  background: #FFFFFF;
+  color: var(--white);
+}
+
+.filter-bar,
+.segmented,
+.page-hero__stats,
+.hero-float,
+.hero-panel,
+.activity-card,
+.featured-card,
+.announcement-card,
+.reg-card,
+.track-card,
+.article,
+.detail-block,
+.auth-card,
+.game-card,
+.aside-card,
+.type-card,
+.type-choice,
+.member-card,
+.credential,
+.import-preview,
+.stat-tile,
+.mini-stat,
+.status-strip__item,
+.settings-tabs,
+.accent-option,
+.demo-counts > div,
+.system-item,
+.backup-counts > div,
+.import-drop {
+  background: #FFFFFF;
+}
+
+.apply-card {
+  background: linear-gradient(180deg, #FFFFFF, #F8FBFF);
+}
+
+.admin-hero {
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(31, 107, 255, 0.1), transparent 55%),
+    #FFFFFF;
+}
+
+.auth-art {
+  background:
+    radial-gradient(ellipse at 18% 18%, rgba(31, 107, 255, 0.16), transparent 55%),
+    radial-gradient(ellipse at 82% 82%, rgba(240, 68, 141, 0.1), transparent 55%),
+    #F0F6FF;
+}
+
+.auth-art__orb,
+.auth-art__orb::before {
+  border-color: rgba(16, 37, 74, 0.08);
+}
+
+.danger-row {
+  background: rgba(220, 38, 38, 0.035);
+}
+
+.cover--fallback {
+  color: rgba(16, 37, 74, 0.35);
+}
+
+/* ----------------------------- shadows ----------------------------- */
+
+.hero-panel {
+  box-shadow: 0 30px 70px -42px rgba(16, 37, 74, 0.35), 0 0 60px -40px var(--accent);
+}
+
+.activity-card:hover,
+.featured-card:hover,
+.announcement-card:hover {
+  box-shadow: 0 24px 50px -32px rgba(16, 37, 74, 0.32), 0 0 40px -30px var(--accent);
+}
+
+.detail-hero__cover {
+  box-shadow: 0 28px 60px -40px rgba(16, 37, 74, 0.35), 0 0 70px -45px var(--accent);
+}
+
+.apply-card,
+.auth-card {
+  box-shadow: var(--shadow);
+}
+
+@media (max-width: 1100px) {
+  .admin-sidebar {
+    box-shadow: 20px 0 60px rgba(16, 37, 74, 0.18);
+  }
+}
+
+/* ----------------------------- misc ----------------------------- */
+
+.flag-badge {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.net-status {
+  background: #FFFFFF;
+}
+
+.modal::backdrop {
+  background: rgba(10, 25, 50, 0.45);
+}
+
+.admin-overlay {
+  background: rgba(10, 25, 50, 0.35);
+}
