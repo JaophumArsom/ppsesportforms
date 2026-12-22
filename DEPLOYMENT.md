@@ -79,7 +79,8 @@
 |---|---|
 | หน้าเว็บค้างที่ Boot / JS เป็น `text/html` | Vercel ยังใช้ build เก่า → push `vercel.json` + `scripts/vercel-build.mjs` ขึ้น `main` แล้วรอ Vercel deploy เสร็จ หรือ redeploy ใน Vercel Dashboard |
 | `permission-denied` ตอน Login Admin | ยังไม่มี claim `admin` → ตั้ง `ADMIN_UID` แล้วรอ Actions รันเสร็จ ออกจากระบบแล้วเข้าใหม่ |
-| Actions error `403 Permission denied to get service [firestore.googleapis.com]` หรือ `[firebasestorage.googleapis.com]` | ยังไม่ได้เปิด Firestore/Storage ใน Firebase Console → ทำข้อ 1.3 / 1.4 แล้ว Re-run Actions (Service Account ไม่มีสิทธิ์เปิด API แทนได้) |
+| Actions error `403 Permission denied to get service [...]` | ยังไม่ได้เปิด API นั้นใน Google Cloud → เปิดใน <https://console.cloud.google.com/apis/library?project=ppsesportforms> (Script `serviceusage-shim.mjs` ช่วยข้ามขั้นตรวจ API ที่ Service Account ไม่มีสิทธิ์แล้ว) |
+| Actions error `403 The caller does not have permission` ตอน `checking firestore.rules for compilation errors` | ต้องเปิด **Firebase Rules API** <https://console.cloud.google.com/apis/library/firebaserules.googleapis.com?project=ppsesportforms> และให้ Service Account มีสิทธิ์ **Firebase Admin** (`roles/firebase.admin`) ใน <https://console.cloud.google.com/iam-admin/iam?project=ppsesportforms> |
 | `permission-denied` / ไม่โหลดข้อมูล | `firestore.rules` ยังไม่ได้ deploy → รัน Actions `Deploy Firebase` อีกครั้ง (หรือเช็ก Firestore Database เปิดแล้ว) |
 | `auth/unauthorized-domain` | เปิดโดเมนนั้นใน Firebase Auth → Authorized domains (`*.web.app` อนุญาตอัตโนมัติ) |
 | ต้องการใช้ Vercel API แทน | ตั้ง `API_PROVIDER = 'vercel'` + สร้าง Serverless Functions ใน Build Output API และตั้ง env ใน Vercel (ไม่จำเป็นสำหรับการเริ่มต้น) |
