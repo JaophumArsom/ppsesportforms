@@ -1,4 +1,4 @@
-import { PASSWORD_POLICY } from '../config/constants.js';
+import { ANSWER_IMAGE, PASSWORD_POLICY } from '../config/constants.js';
 
 export const patterns = Object.freeze({
   phone: /^0\d{8,9}$/,
@@ -30,6 +30,22 @@ export function normalizePhone(value) {
   return String(value ?? '').replace(/[\s-]/g, '');
 }
 
+export function isAnswerImageDescriptor(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const source = value.kind === 'data' ? value.url : value.path;
+  return (value.kind === 'data' || value.kind === 'storage')
+    && typeof source === 'string' && source.length > 0
+    && typeof value.name === 'string'
+    && typeof value.type === 'string' && ANSWER_IMAGE.types.includes(value.type)
+    && Number(value.size) > 0 && Number(value.size) <= ANSWER_IMAGE.maxBytes;
+}
+
+function imageList(value) {
+  if (Array.isArray(value)) return value;
+  if (value && typeof value === 'object') return [value];
+  return [];
+}
+
 /**
  * Validate a custom field value against its schema.
  * Returns an error message or null.
@@ -39,6 +55,14 @@ export function validateCustomField(field, value) {
   const type = field.type || 'text';
   const rules = field.validation || {};
   const label = field.label || 'ข้อมูลนี้';
+
+  if (type === 'image') {
+    const files = imageList(value);
+    if (required && !files.length) return `กรุณาอัปโหลด${label}`;
+    if (files.length > ANSWER_IMAGE.maxFiles) return `อัปโหลดได้ไม่เกิน ${ANSWER_IMAGE.maxFiles} รูป`;
+    if (files.some((file) => !isAnswerImageDescriptor(file))) return 'ไฟล์รูปภาพไม่ถูกต้อง หรืออัปโหลดยังไม่เสร็จ';
+    return null;
+  }
 
   if (type === 'checkbox') {
     return required && !value ? `กรุณายืนยัน${label}` : null;
@@ -148,7 +172,11 @@ export function passwordStrength(password) {
 
 export function validateTracking({ code, secret }) {
   const errors = {};
-  if (isEmpty(code)) errors.code = 'กรุณากรอกรหัสใบสมัคร';
+  const clean = String(code ?? '').trim();
+  if (!clean) errors.code = 'กรุณากรอกรหัสตรวจสอบ 4 หลัก หรือรหัสใบสมัคร';
+  else if (!/^\d{4}$/.test(clean) && !/^PPS-\d{4}-[A-Z2-9]{4}$/i.test(clean)) {
+    errors.code = 'รหัสตรวจสอบต้องเป็นตัวเลข 4 หลัก หรือรหัสใบสมัคร PPS-XXXX-XXXX';
+  }
   if (isEmpty(secret)) errors.secret = 'กรุณากรอกรหัสติดตาม (Tracking Secret)';
   return errors;
 }

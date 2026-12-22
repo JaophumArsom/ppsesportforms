@@ -19,6 +19,30 @@ service cloud.firestore {
       return resource.data.status == 'published';
     }
 
+    // Private answer images are referenced by Storage path only (never a public
+    // download URL) and are validated again when the admin reads them.
+    function isValidStorageImage(value) {
+      return value is map
+        && value.keys().hasOnly(['kind', 'path', 'name', 'type', 'size'])
+        && value.kind == 'storage'
+        && value.path is string
+        && value.path.matches('^submissions/[A-Za-z0-9_-]{20,64}/[A-Za-z0-9._-]{1,80}$')
+        && value.name is string
+        && value.type in ['image/png', 'image/jpeg', 'image/webp']
+        && value.size is int
+        && value.size > 0
+        && value.size <= 2097152;
+    }
+
+    function isValidAnswerValue(value) {
+      return value is string
+        || value is bool
+        || value is int
+        || value is float
+        || isValidStorageImage(value)
+        || (value is list && value.size() <= 30 && value.all(item, item is string || isValidStorageImage(item)));
+    }
+
     // Public submission may only increment the seat counter and one status
     // counter by exactly 1, and never exceed the activity's registration limit.
     function isRegistrationCounterUpdate(before, after) {
@@ -85,11 +109,16 @@ service cloud.firestore {
       allow create: if isAdmin() || (
         isPublic()
         && request.resource.data.keys().hasAll([
-          'code', 'activityId', 'activityTitle', 'type', 'status',
-          'personKeys', 'secretHash', 'submittedAt', 'source', 'isDemo'
+          'code', 'verifyCode', 'activityId', 'activityTitle', 'type', 'status',
+          'personKeys', 'secretHash', 'answers', 'submittedAt', 'source', 'isDemo'
         ])
         && request.resource.data.code is string
         && request.resource.data.code.matches('^PPS-[0-9]{4}-[A-Z2-9]{4}$')
+        && request.resource.data.verifyCode is string
+        && request.resource.data.verifyCode.matches('^[0-9]{4}$')
+        && request.resource.data.answers is map
+        && request.resource.data.answers.size() <= 50
+        && request.resource.data.answers.values().all(value, isValidAnswerValue(value))
         && request.resource.data.secretHash is string
         && request.resource.data.secretHash.size() == 64
         && request.resource.data.personKeys is list
@@ -103,16 +132,20 @@ service cloud.firestore {
     }
 
     // Tracking projection: no personal data, keyed by SHA-256(code:secret).
+    // Only direct get by hash is allowed (no public listing/enumeration).
     match /tracking/{trackingHash} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow create: if isAdmin() || (
         isPublic()
         && request.resource.data.keys().hasOnly([
-          'code', 'activityTitle', 'gameName', 'type', 'status',
+          'code', 'verifyCode', 'activityTitle', 'gameName', 'type', 'status',
           'adminNote', 'submittedAt', 'reviewedAt', 'isDemo'
         ])
         && isValidStatus(request.resource.data.status)
         && request.resource.data.code is string
+        && request.resource.data.verifyCode is string
+        && request.resource.data.verifyCode.matches('^[0-9]{4}$')
       );
       allow update, delete: if isAdmin();
     }
@@ -139,6 +172,22 @@ service cloud.firestore {
         isPublic()
         && request.resource.data.keys().hasOnly(['applicationId', 'code', 'createdAt'])
         && request.resource.data.applicationId is string
+      );
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // 4-digit verification code lock. get only for public transactions;
+    // never exposes which application owns a code via listing.
+    match /applicationVerifyCodes/{code} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if isAdmin() || (
+        isPublic()
+        && code.matches('^[0-9]{4}$')
+        && request.resource.data.keys().hasOnly(['applicationId', 'code', 'verifyCode', 'createdAt'])
+        && request.resource.data.applicationId is string
+        && request.resource.data.verifyCode == code
       );
       allow update: if false;
       allow delete: if isAdmin();

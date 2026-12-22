@@ -2,8 +2,9 @@ import { Repositories } from '../repositories/index.js';
 import { APPLICATION_STATUS_ORDER } from '../config/constants.js';
 import { getOnlineGateway } from './backend-bridge.js';
 import {
-  applicationCode, randomSecret, hashTrackingSecret, constantTimeEqual, uuid,
+  applicationCode, randomSecret, hashTrackingSecret, constantTimeEqual, uuid, verifyCode,
 } from '../utilities/crypto.js';
+import { checkTrackingLimit, recordTrackingFailure, resetTrackingLimit } from './tracking-rate-limit.js';
 import { dateKey } from '../utilities/format.js';
 import { ActivityService } from './activity-service.js';
 import { AuditService } from './audit-service.js';
@@ -94,6 +95,14 @@ export const ApplicationService = {
       if (!(await Repositories.applications.findByCode(code))) break;
       code = applicationCode();
     }
+    let shortCode = verifyCode();
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      if (!(await Repositories.applications.findByVerifyCode(shortCode))) break;
+      shortCode = verifyCode();
+      if (attempt === 19) {
+        throw new ApplicationError('ไม่สามารถสร้างรหัสตรวจสอบได้ กรุณาลองใหม่', { code: 'VERIFY_CODE_COLLISION' });
+      }
+    }
     const secret = randomSecret();
     const secretHash = await hashTrackingSecret(code, secret);
     const now = new Date().toISOString();
@@ -102,6 +111,7 @@ export const ApplicationService = {
     const record = {
       id: uuid(),
       code,
+      verifyCode: shortCode,
       activityId: activity.id,
       activityTitle: activity.title,
       gameId: activity.gameId,
@@ -154,12 +164,21 @@ export const ApplicationService = {
 
     const cleanCode = String(code ?? '').trim().toUpperCase();
     const cleanSecret = String(secret ?? '').trim().toUpperCase();
-    const application = cleanCode ? await Repositories.applications.findByCode(cleanCode) : null;
-    const suppliedHash = await hashTrackingSecret(cleanCode || 'invalid', cleanSecret || 'invalid');
+    const limit = checkTrackingLimit();
+    if (!limit.allowed) {
+      throw new ApplicationError(`ตรวจสอบบ่อยเกินไป กรุณารอ ${limit.retryAfter} วินาทีแล้วลองใหม่`, { code: 'RATE_LIMITED' });
+    }
+
+    const application = /^\d{4}$/.test(cleanCode)
+      ? await Repositories.applications.findByVerifyCode(cleanCode)
+      : (cleanCode ? await Repositories.applications.findByCode(cleanCode) : null);
+    const suppliedHash = await hashTrackingSecret(application?.code || cleanCode || 'invalid', cleanSecret || 'invalid');
 
     if (!application || !constantTimeEqual(suppliedHash, application.secretHash)) {
+      recordTrackingFailure();
       throw new ApplicationError('ไม่พบใบสมัคร หรือรหัสติดตามไม่ถูกต้อง', { code: 'NOT_FOUND' });
     }
+    resetTrackingLimit();
 
     // Prefer the current activity title, falling back to the snapshot stored
     // with the application (activity may have been deleted).
@@ -168,6 +187,7 @@ export const ApplicationService = {
 
     return {
       code: application.code,
+      verifyCode: application.verifyCode ?? '',
       activityTitle: activity?.title ?? application.activityTitle,
       gameName: game?.name ?? application.gameName,
       type: application.type,
@@ -185,7 +205,8 @@ export const ApplicationService = {
 
   /**
    * Aggregate counters safe for public pages. In online mode these come from
-   * a Cloud Function (clients cannot read the applications collection).
+   * the direct Firestore gateway's stats/public projection (clients cannot
+   * read the applications collection).
    */
   async publicStats() {
     const gateway = getOnlineGateway();

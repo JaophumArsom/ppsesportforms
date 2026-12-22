@@ -58,7 +58,7 @@ export async function trackPage(ctx) {
           <div>
             <p class="eyebrow"><span class="eyebrow__line"></span>APPLICATION TRACKING</p>
             <h1>ติดตามใบสมัคร<span class="dot-accent">.</span></h1>
-            <p>ตรวจสอบสถานะใบสมัครด้วยรหัสใบสมัครและรหัสติดตามที่ได้รับหลังส่งใบสมัคร</p>
+            <p>ตรวจสอบสถานะใบสมัครด้วยรหัสตรวจสอบ 4 หลัก (หรือรหัสใบสมัคร) และรหัสติดตามที่ได้รับหลังส่งใบสมัคร</p>
           </div>
           <div class="track-hero__art" aria-hidden="true">
             <span class="track-hero__ring"></span>
@@ -78,8 +78,8 @@ export async function trackPage(ctx) {
 
           <form id="track-form" class="track-form" novalidate>
             <div class="field">
-              <label class="field__label" for="track-code">รหัสใบสมัคร</label>
-              <input class="input input--mono" id="track-code" name="code" value="${ctx.query?.code ?? ''}" placeholder="PPS-2601-XXXX" autocomplete="off" spellcheck="false">
+              <label class="field__label" for="track-code">รหัสตรวจสอบ 4 หลัก หรือรหัสใบสมัคร</label>
+              <input class="input input--mono" id="track-code" name="code" value="${ctx.query?.code ?? ''}" placeholder="เช่น 5831 หรือ PPS-2601-XXXX" autocomplete="off" spellcheck="false" maxlength="16">
             </div>
             <div class="field">
               <label class="field__label" for="track-secret">รหัสติดตาม (Tracking Secret)</label>
@@ -95,7 +95,7 @@ export async function trackPage(ctx) {
         <aside class="track-aside">
           <div class="aside-card">
             <h3>${icon('key', { size: 18 })} รหัสอยู่ที่ไหน?</h3>
-            <p>หลังส่งใบสมัครสำเร็จ หน้าจอจะแสดงรหัสใบสมัครและรหัสติดตาม ระบบไม่จัดเก็บรหัสติดตามแบบข้อความธรรมดา จึงไม่สามารถแสดงซ้ำได้</p>
+            <p>หลังส่งใบสมัครสำเร็จ หน้าจอจะแสดงรหัสตรวจสอบ 4 หลัก รหัสใบสมัคร และรหัสติดตาม ต้องกรอกรหัสตรวจสอบพร้อมรหัสติดตามทุกครั้ง ระบบไม่จัดเก็บรหัสติดตามแบบข้อความธรรมดา จึงไม่สามารถแสดงซ้ำได้</p>
           </div>
           <div class="aside-card">
             <h3>${icon('shield', { size: 18 })} ความเป็นส่วนตัว</h3>
@@ -113,6 +113,7 @@ export async function trackPage(ctx) {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (form.dataset.busy === 'true') return;
     clearFormErrors(form);
 
     const values = formValues(form);
@@ -123,6 +124,7 @@ export async function trackPage(ctx) {
     }
 
     const original = submit.innerHTML;
+    form.dataset.busy = 'true';
     submit.disabled = true;
     submit.textContent = 'กำลังตรวจสอบ...';
     resultBox.hidden = false;
@@ -134,12 +136,14 @@ export async function trackPage(ctx) {
       form.querySelector('[name="secret"]').value = '';
       resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } catch (error) {
+      const rateLimited = error?.code === 'RATE_LIMITED';
       resultBox.className = 'track-result is-error';
       resultBox.innerHTML = html`<div class="track-error">
         <span class="track-error__icon">${icon('xCircle', { size: 24 })}</span>
-        <div><strong>ไม่พบข้อมูลที่ตรงกัน</strong><p>${error?.message || 'รหัสใบสมัครหรือรหัสติดตามไม่ถูกต้อง'}</p><span>กรุณาตรวจสอบรหัสอีกครั้ง ทั้งตัวอักษรและเครื่องหมายขีด</span></div>
+        <div><strong>${rateLimited ? 'ตรวจสอบบ่อยเกินไป' : 'ไม่พบข้อมูลที่ตรงกัน'}</strong><p>${error?.message || 'รหัสตรวจสอบหรือรหัสติดตามไม่ถูกต้อง'}</p><span>${rateLimited ? 'รอสักครู่แล้วลองใหม่อีกครั้ง' : 'ต้องกรอกรหัสตรวจสอบ 4 หลักพร้อมรหัสติดตาม และตรวจสอบตัวอักษรให้ถูกต้อง'}</span></div>
       </div>`.value;
     } finally {
+      form.dataset.busy = 'false';
       submit.disabled = false;
       submit.innerHTML = original;
     }

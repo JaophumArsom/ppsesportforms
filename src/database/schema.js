@@ -7,7 +7,7 @@
  */
 
 export const DB_NAME = 'pps_esports_local';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 export const STORES = Object.freeze({
   activities: {
@@ -34,6 +34,7 @@ export const STORES = Object.freeze({
       { name: 'by_created', keyPath: 'createdAt' },
       { name: 'by_dedupe', keyPath: 'dedupeKey' },
       { name: 'by_code', keyPath: 'code', options: { unique: true } },
+      { name: 'by_verifyCode', keyPath: 'verifyCode', options: { unique: true } },
       { name: 'by_person', keyPath: 'personKeys', options: { multiEntry: true } },
     ],
   },

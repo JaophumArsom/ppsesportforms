@@ -1,8 +1,9 @@
 import { focusFirstError, formValues, html, qs } from '../utilities/dom.js';
 import { adminLayout } from '../layouts/admin-layout.js';
 import { icon } from '../components/icons.js';
-import { confirmDialog } from '../components/modal.js';
+import { confirmDialog, openModal } from '../components/modal.js';
 import { toast } from '../components/toast.js';
+import { MediaService } from '../services/media-service.js';
 import {
   applyFormErrors, bindRegistrationForm, renderRegistrationForm, validateRegistrationForm,
 } from '../components/registration-form.js';
@@ -57,24 +58,54 @@ function answerEntries(application, activity) {
       .filter(([key]) => !known.has(key))
       .map(([key, value]) => ({
         label: `${labels[key] ?? key} (ฟิลด์เดิม)`,
-        type: Array.isArray(value) ? 'multiselect' : 'text',
+        type: leftoverType(value),
         value,
       }));
     return [...mapped, ...leftovers];
   }
   return Object.entries(application.answers ?? {}).map(([key, value]) => ({
     label: labels[key] ?? key,
-    type: Array.isArray(value) ? 'multiselect' : 'text',
+    type: leftoverType(value),
     value,
   }));
 }
 
+function imageDescriptors(value) {
+  const list = Array.isArray(value) ? value : (value ? [value] : []);
+  return list.filter((item) => item && typeof item === 'object'
+    && (item.kind === 'data' || item.kind === 'storage')
+    && (item.url || item.path));
+}
+
+function leftoverType(value) {
+  if (imageDescriptors(value).length) return 'image';
+  return Array.isArray(value) ? 'multiselect' : 'text';
+}
+
 function answerText(entry) {
   const { type, value } = entry;
+  if (type === 'image') {
+    const images = imageDescriptors(value);
+    return images.length ? `${images.length} รูปภาพ` : '—';
+  }
   if (type === 'checkbox') return value ? 'ใช่' : 'ไม่ใช่';
   if (Array.isArray(value)) return value.length ? value.join(', ') : '—';
   if (value === null || value === undefined || value === '') return '—';
   return String(value);
+}
+
+function answerMarkup(entry) {
+  const images = entry.type === 'image' ? imageDescriptors(entry.value) : [];
+  if (entry.type !== 'image' || !images.length) {
+    return html`<strong>${answerText(entry)}</strong>`;
+  }
+  return html`<div class="answer-images" data-answer-images>
+    ${images.map((image, index) => html`<button class="answer-image" type="button" data-view-image data-image-json="${JSON.stringify(image)}" aria-label="ขยายรูปภาพ ${image.name || index + 1}">
+      <span class="answer-image__placeholder" data-image-placeholder>${icon('image', { size: 20 })}</span>
+      <img alt="${image.name || 'รูปภาพ'}" data-image-img hidden>
+      <span class="answer-image__caption">${image.name || `รูปภาพ ${index + 1}`}</span>
+    </button>`)}
+  </div>`;
 }
 
 export async function adminApplicationDetailPage(ctx) {
@@ -109,6 +140,7 @@ export async function adminApplicationDetailPage(ctx) {
       <a class="btn btn--ghost btn--sm" href="#/admin/applications">${icon('arrowLeft', { size: 16 })} กลับ</a>
       <div class="detail-topbar__title">
         <span class="mono">${application.code}</span>
+        ${application.verifyCode ? html`<span class="verify-code-badge">รหัสตรวจสอบ ${application.verifyCode}</span>` : ''}
         <h2>${displayName} ${demoBadge(application.isDemo)}</h2>
         ${statusChip(application.status)}
       </div>
@@ -156,9 +188,9 @@ export async function adminApplicationDetailPage(ctx) {
         <section class="panel">
           <header class="panel__head"><div><h3>คำตอบจากแบบฟอร์ม</h3><p>คำถามเพิ่มเติมที่กำหนดในกิจกรรม</p></div>${icon('layers', { size: 18 })}</header>
           ${answers.length ? html`<div class="answer-list">
-            ${answers.map((entry) => html`<div class="answer-row">
+            ${answers.map((entry) => html`<div class="answer-row ${entry.type === 'image' ? 'answer-row--image' : ''}">
               <span>${entry.label}</span>
-              <strong>${answerText(entry)}</strong>
+              ${answerMarkup(entry)}
             </div>`)}
           </div>` : html`<p class="muted">กิจกรรมนี้ไม่มีคำถามเพิ่มเติม</p>`}
         </section>
@@ -204,6 +236,7 @@ export async function adminApplicationDetailPage(ctx) {
         <section class="panel side-info">
           <header class="panel__head"><div><h3>ข้อมูลการติดตาม</h3></div>${icon('key', { size: 18 })}</header>
           <dl>
+            <div><dt>รหัสตรวจสอบ 4 หลัก</dt><dd class="mono">${application.verifyCode ?? '—'}</dd></div>
             <div><dt>รหัสใบสมัคร</dt><dd class="mono">${application.code}</dd></div>
             <div><dt>รหัสติดตาม</dt><dd>จัดเก็บแบบแฮช (SHA-256) ไม่สามารถแสดงซ้ำได้</dd></div>
             <div><dt>ช่องทาง</dt><dd>${application.source === 'demo' ? 'ข้อมูล DEMO' : 'เว็บไซต์'}</dd></div>
@@ -221,6 +254,42 @@ export async function adminApplicationDetailPage(ctx) {
   </div>`;
 
   ctx.render(adminLayout({ content, active: 'applications', session, title: 'รายละเอียดใบสมัคร' }));
+
+  /* ---------------------- answer images ---------------------- */
+  const detail = qs('[data-application-detail]');
+  detail?.querySelectorAll('[data-view-image]').forEach(async (button) => {
+    let descriptor;
+    try { descriptor = JSON.parse(button.dataset.imageJson || 'null'); } catch { return; }
+    const img = button.querySelector('[data-image-img]');
+    const placeholder = button.querySelector('[data-image-placeholder]');
+    try {
+      const url = await MediaService.resolveImage(descriptor);
+      if (!url) throw new Error('ไม่พบรูปภาพ');
+      if (img) { img.src = url; img.hidden = false; }
+      if (placeholder) placeholder.hidden = true;
+    } catch {
+      if (placeholder) placeholder.textContent = 'โหลดรูปไม่ได้';
+    }
+  });
+
+  detail?.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-view-image]');
+    if (!button) return;
+    let descriptor;
+    try { descriptor = JSON.parse(button.dataset.imageJson || 'null'); } catch { return; }
+    try {
+      const url = await MediaService.resolveImage(descriptor);
+      if (!url) throw new Error('ไม่พบรูปภาพ');
+      openModal({
+        title: descriptor?.name || 'รูปภาพจากใบสมัคร',
+        size: 'lg',
+        className: 'modal--image',
+        content: html`<div class="image-lightbox"><img src="${url}" alt="${descriptor?.name || 'รูปภาพ'}"></div>`,
+      });
+    } catch (error) {
+      toast.error(error?.message || 'ไม่สามารถแสดงรูปภาพได้');
+    }
+  });
 
   /* ---------------------- edit form ---------------------- */
   const editForm = qs('#registration-form');

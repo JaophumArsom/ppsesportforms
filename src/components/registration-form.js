@@ -1,12 +1,14 @@
 import {
   clearFieldError, clearFormErrors, html, setFieldError,
 } from '../utilities/dom.js';
-import { GRADES } from '../config/constants.js';
+import { ANSWER_IMAGE, GRADES } from '../config/constants.js';
 import {
   checkboxField, fieldId, radioGroupField, selectField, textField, textareaField,
 } from './ui.js';
 import { icon } from './icons.js';
 import { normalizePerson, validateSubmission } from '../services/application-model.js';
+import { MediaService } from '../services/media-service.js';
+import { toast } from './toast.js';
 
 /* ------------------------------------------------------------------ */
 /* Field groups                                                        */
@@ -57,11 +59,38 @@ function validationHint(field) {
   return parts.join(' · ');
 }
 
+function imageValues(value) {
+  const items = Array.isArray(value) ? value : (value ? [value] : []);
+  return items.filter((item) => item && typeof item === 'object').slice(0, ANSWER_IMAGE.maxFiles);
+}
+
+function imageField(field, value) {
+  const name = `custom.${field.name}`;
+  const inputId = fieldId(name);
+  const current = imageValues(value);
+  const help = [field.description, `PNG / JPG / WebP · ไม่เกิน ${Math.round(ANSWER_IMAGE.maxBytes / 1024 / 1024)} MB / รูป · สูงสุด ${ANSWER_IMAGE.maxFiles} รูป`]
+    .filter(Boolean).join(' · ');
+  return html`<div class="field field--image" data-image-field="${field.name}">
+    <span class="field__label">${field.label}${field.required ? html`<span class="req" aria-hidden="true">*</span>` : ''}</span>
+    <input type="hidden" name="${name}" value="${JSON.stringify(current)}">
+    <div class="image-field__list" data-image-list></div>
+    <div class="image-field__actions">
+      <label class="btn btn--secondary btn--sm" for="${inputId}">${icon('upload', { size: 15 })} เลือกรูปภาพ</label>
+      <input class="image-field__input" id="${inputId}" type="file" accept="${ANSWER_IMAGE.accept}" multiple hidden>
+      <span class="image-field__status" data-image-status></span>
+    </div>
+    ${help ? html`<p class="field__help">${help}</p>` : ''}
+    <p class="image-field__error" data-image-error></p>
+  </div>`;
+}
+
 function customFieldInput(field, value) {
   const name = `custom.${field.name}`;
   const help = [field.description, validationHint(field)].filter(Boolean).join(' · ');
   const required = Boolean(field.required);
   switch (field.type) {
+    case 'image':
+      return imageField(field, value);
     case 'textarea':
       return textareaField({ label: field.label, name, value, placeholder: field.placeholder, help, required, rows: 4, maxlength: field.validation?.maxLength || undefined });
     case 'select':
@@ -124,13 +153,15 @@ function customFieldsSection(fields, answers, index) {
 /* Form rendering                                                      */
 /* ------------------------------------------------------------------ */
 
-export function renderRegistrationForm({ activity, type, application = null, mode = 'register' }) {
+export function renderRegistrationForm({
+  activity, type, application = null, mode = 'register', formId = 'registration-form',
+}) {
   const isTeam = type === 'team';
   const applicant = application?.applicant ?? {};
   const team = application?.team ?? {};
   const answers = application?.answers ?? {};
 
-  return html`<form class="reg-form" id="registration-form" data-registration-form data-mode="${mode}" data-type="${type}" novalidate>
+  return html`<form class="reg-form" id="${formId}" data-registration-form data-mode="${mode}" data-type="${type}" novalidate>
     ${isTeam ? html`
       <section class="form-section">
         <header class="form-section__head">
@@ -205,7 +236,7 @@ export function renderRegistrationForm({ activity, type, application = null, mod
         ${icon(mode === 'edit' ? 'save' : 'send', { size: 18 })}
         ${mode === 'edit' ? 'บันทึกการแก้ไข' : 'ส่งใบสมัคร'}
       </button>
-      <p>${mode === 'edit' ? 'การแก้ไขข้อมูลจะถูกบันทึกใน Audit Log' : 'หลังส่งสำเร็จ ระบบจะแสดงรหัสใบสมัครและรหัสติดตาม'}</p>
+      <p>${mode === 'edit' ? 'การแก้ไขข้อมูลจะถูกบันทึกใน Audit Log' : 'หลังส่งสำเร็จ ระบบจะแสดงรหัสตรวจสอบ 4 หลักและรหัสติดตาม'}</p>
     </div>
   </form>`;
 }
@@ -227,6 +258,19 @@ function readPerson(form, prefix) {
     inGameId: value('inGameId'),
     rank: value('rank'),
   });
+}
+
+function readImageValues(fieldEl) {
+  try {
+    const parsed = JSON.parse(fieldEl?.value ?? '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeImageValues(fieldEl, values) {
+  fieldEl.value = JSON.stringify(values.slice(0, ANSWER_IMAGE.maxFiles));
 }
 
 export function collectRegistrationPayload(form, activity) {
@@ -253,7 +297,9 @@ export function collectRegistrationPayload(form, activity) {
   const answers = {};
   for (const field of activity.customFields ?? []) {
     const name = `custom.${field.name}`;
-    if (field.type === 'checkbox') {
+    if (field.type === 'image') {
+      answers[field.name] = readImageValues(form.querySelector(`[name="${name}"]`));
+    } else if (field.type === 'checkbox') {
       answers[field.name] = Boolean(form.querySelector(`[name="${name}"]`)?.checked);
     } else if (field.type === 'multiselect') {
       answers[field.name] = [...form.querySelectorAll(`[name="${name}"]:checked`)].map((input) => input.value);
@@ -285,6 +331,11 @@ export function applyFormErrors(form, fields = {}) {
         holder.classList.add('is-visible');
       }
     }
+    if (key.startsWith('custom.')) {
+      const wrapper = form.querySelector(`[data-image-field="${key.slice(7)}"]`);
+      const errorNode = wrapper?.querySelector('[data-image-error]');
+      if (errorNode) errorNode.textContent = message;
+    }
   }
 }
 
@@ -298,6 +349,7 @@ export function validateRegistrationForm(form, activity) {
     node.textContent = '';
     node.classList.remove('is-visible');
   });
+  form.querySelectorAll('[data-image-error]').forEach((node) => { node.textContent = ''; });
 
   const type = form.dataset.type;
   const payload = collectRegistrationPayload(form, activity);
@@ -310,9 +362,138 @@ export function validateRegistrationForm(form, activity) {
     const input = [...form.querySelectorAll('[name]')].find((node) => node.name === key);
     if (input) setFieldError(input, message);
     else setAlert(form, key, message);
+    if (key.startsWith('custom.')) {
+      const wrapper = form.querySelector(`[data-image-field="${key.slice(7)}"]`);
+      const errorNode = wrapper?.querySelector('[data-image-error]');
+      if (errorNode) errorNode.textContent = message;
+    }
   }
 
   return { valid: Object.keys(errors).length === 0, errors, payload };
+}
+
+/* ------------------------------------------------------------------ */
+/* Image upload interactions                                           */
+/* ------------------------------------------------------------------ */
+
+const previewCache = new WeakMap();
+
+function paintThumbs(wrapper, values, previewUrls = []) {
+  const list = wrapper.querySelector('[data-image-list]');
+  if (!list) return;
+  list.innerHTML = values.map((descriptor, index) => {
+    const preview = previewUrls[index];
+    return html`<div class="image-thumb" data-image-thumb data-image-index="${index}">
+      ${preview
+        ? html`<img src="${preview}" alt="${descriptor.name || 'รูปที่อัปโหลด'}">`
+        : html`<span class="image-thumb__placeholder" data-image-placeholder>${icon('image', { size: 20 })}</span>`}
+      <button class="image-thumb__remove" type="button" data-image-remove aria-label="ลบรูปภาพนี้">${icon('x', { size: 13 })}</button>
+      <span class="image-thumb__name">${descriptor.name || 'รูปภาพ'}</span>
+    </div>`.value;
+  }).join('');
+
+  const input = wrapper.querySelector('.image-field__input');
+  if (input) input.disabled = values.length >= ANSWER_IMAGE.maxFiles;
+}
+
+function syncUploadState(form) {
+  const active = Boolean(form.dataset.uploading || 'false') === true;
+  const submit = form.querySelector('[data-submit]');
+  if (submit && form.dataset.busy !== 'true') submit.disabled = active;
+}
+
+async function hydrateImagePreviews(form) {
+  const wrappers = [...form.querySelectorAll('[data-image-field]')];
+  await Promise.all(wrappers.map(async (wrapper) => {
+    const hidden = wrapper.querySelector('input[type="hidden"]');
+    const values = readImageValues(hidden);
+    if (!values.length) {
+      paintThumbs(wrapper, [], []);
+      return;
+    }
+    const cached = previewCache.get(wrapper) ?? [];
+    const urls = await Promise.all(values.map(async (descriptor, index) => {
+      if (cached[index]) return cached[index];
+      if (descriptor.kind === 'data' && descriptor.url) return descriptor.url;
+      try { return await MediaService.resolveImage(descriptor); } catch { return ''; }
+    }));
+    previewCache.set(wrapper, urls);
+    paintThumbs(wrapper, values, urls);
+  }));
+}
+
+function bindImageFields(form) {
+  form.addEventListener('change', async (event) => {
+    const input = event.target.closest('.image-field__input');
+    if (!input) return;
+    const wrapper = input.closest('[data-image-field]');
+    const hidden = wrapper?.querySelector('input[type="hidden"]');
+    const status = wrapper?.querySelector('[data-image-status]');
+    const errorNode = wrapper?.querySelector('[data-image-error]');
+    const files = [...(input.files ?? [])];
+    input.value = '';
+    if (!files.length || !hidden) return;
+
+    errorNode.textContent = '';
+    const existing = readImageValues(hidden);
+    const room = ANSWER_IMAGE.maxFiles - existing.length;
+    if (files.length > room) {
+      errorNode.textContent = `อัปโหลดได้อีกไม่เกิน ${room} รูป`;
+      return;
+    }
+    const invalid = files.find((file) => !ANSWER_IMAGE.types.includes(file.type));
+    if (invalid) {
+      errorNode.textContent = 'รองรับเฉพาะไฟล์ PNG, JPG หรือ WebP';
+      return;
+    }
+    const oversized = files.find((file) => file.size > ANSWER_IMAGE.maxBytes);
+    if (oversized) {
+      errorNode.textContent = `ไฟล์มีขนาดใหญ่เกินกำหนด (สูงสุด ${Math.round(ANSWER_IMAGE.maxBytes / 1024 / 1024)} MB ต่อรูป)`;
+      return;
+    }
+
+    form.dataset.uploading = 'true';
+    syncUploadState(form);
+    const values = [...existing];
+    const previews = [...(previewCache.get(wrapper) ?? [])];
+    for (const file of files) {
+      const localPreview = URL.createObjectURL(file);
+      status.textContent = `กำลังอัปโหลด ${file.name}...`;
+      try {
+        const descriptor = await MediaService.uploadAnswerImage(file);
+        values.push(descriptor);
+        previews.push(localPreview);
+        previewCache.set(wrapper, previews);
+        writeImageValues(hidden, values);
+        paintThumbs(wrapper, values, previews);
+      } catch (error) {
+        URL.revokeObjectURL(localPreview);
+        errorNode.textContent = error?.message || 'อัปโหลดไม่สำเร็จ กรุณาลองใหม่';
+        toast.error(error?.message || 'อัปโหลดรูปภาพไม่สำเร็จ');
+      }
+    }
+    status.textContent = '';
+    form.dataset.uploading = 'false';
+    syncUploadState(form);
+  });
+
+  form.addEventListener('click', (event) => {
+    const remove = event.target.closest('[data-image-remove]');
+    if (!remove) return;
+    const wrapper = remove.closest('[data-image-field]');
+    const hidden = wrapper?.querySelector('input[type="hidden"]');
+    const index = Number(remove.closest('[data-image-thumb]')?.dataset.imageIndex);
+    if (!hidden || !Number.isInteger(index)) return;
+    const values = readImageValues(hidden);
+    values.splice(index, 1);
+    const previews = previewCache.get(wrapper) ?? [];
+    previews.splice(index, 1);
+    previewCache.set(wrapper, previews);
+    writeImageValues(hidden, values);
+    const errorNode = wrapper.querySelector('[data-image-error]');
+    if (errorNode) errorNode.textContent = '';
+    paintThumbs(wrapper, values, previews);
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -385,5 +566,7 @@ export function bindRegistrationForm(form, activity) {
     if (event.target.matches('input, select, textarea')) clearFieldError(event.target);
   });
 
+  bindImageFields(form);
+  hydrateImagePreviews(form);
   updateMemberCounters(form, activity);
 }

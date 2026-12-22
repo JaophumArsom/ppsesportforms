@@ -12,10 +12,27 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*');
     }
 
+    function isPrivateAnswerImage() {
+      return request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType in ['image/png', 'image/jpeg', 'image/webp'];
+    }
+
     // Publicly readable brand / activity artwork, admin-only uploads.
     match /public/{allPaths=**} {
       allow read: if true;
       allow write: if isAdmin() && isImageUnder5Mb();
+    }
+
+    // Private applicant answer images:
+    // - create-only for applicants (immutable, type/size/path constrained)
+    // - read ONLY by admins with the admin:true claim via getBlob()
+    // - never exposed via getDownloadURL (bearer tokens bypass these rules)
+    match /submissions/{token}/{fileName} {
+      allow read: if isAdmin();
+      allow create: if isPrivateAnswerImage()
+        && token.matches('^[A-Za-z0-9_-]{20,64}$')
+        && fileName.matches('^answer-[0-9]+-[a-z0-9]+[.](png|jpg|jpeg|webp)$');
+      allow update, delete: if isAdmin();
     }
 
     match /{allPaths=**} {

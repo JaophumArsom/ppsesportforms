@@ -1,0 +1,244 @@
+/* ============================================================
+   PPS ESPORTS · Verification code, image upload questions,
+   live admin preview & private image lightbox
+   ============================================================ */
+
+/* --------------------- 4-digit verify code --------------------- */
+
+.credential-grid--verify { grid-template-columns: repeat(3, 1fr); }
+
+.credential--verify {
+  border-color: rgba(240, 68, 141, 0.34);
+  background: linear-gradient(180deg, #FFF5FA, #FFFFFF);
+}
+
+.credential__verify-code {
+  font-size: 30px !important;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.2em !important;
+  color: var(--pink);
+}
+
+.verify-code-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid rgba(240, 68, 141, 0.32);
+  border-radius: 999px;
+  background: #FFF2F8;
+  color: #B51756;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+/* --------------------- image upload field --------------------- */
+
+.field--image { grid-column: 1 / -1; }
+
+.image-field__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.image-field__list:empty { display: none; }
+
+.image-thumb {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 132px;
+  height: 132px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #F7FAFF;
+}
+
+.image-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+.image-thumb__placeholder {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  color: var(--muted-3);
+}
+
+.image-thumb__remove {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(16, 37, 74, 0.78);
+  color: #FFF;
+  cursor: pointer;
+}
+
+.image-thumb__remove:hover { background: var(--red); }
+
+.image-thumb__name {
+  overflow: hidden;
+  padding: 4px 7px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-field__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.image-field__status { color: var(--blue); font-size: 11px; }
+.image-field__error { margin: 4px 0 0; color: var(--red); font-size: 11px; }
+.image-field__error:empty { display: none; }
+
+/* --------------------- admin answer images --------------------- */
+
+.answer-row--image {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  padding: 13px 2px;
+}
+
+.answer-row--image > span { font-weight: 600; color: var(--white); }
+
+.answer-images { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.answer-image {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 150px;
+  height: 150px;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #F7FAFF;
+  cursor: zoom-in;
+  text-align: left;
+}
+
+.answer-image:hover { border-color: var(--blue); }
+
+.answer-image img { width: 100%; height: 100%; object-fit: cover; }
+
+.answer-image__placeholder {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  color: var(--muted-3);
+  font-size: 10px;
+}
+
+.answer-image__caption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  padding: 4px 7px;
+  background: rgba(16, 37, 74, 0.78);
+  color: #FFF;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modal--image .modal__panel { width: min(920px, 94vw); }
+.image-lightbox { display: grid; place-items: center; }
+.image-lightbox img { display: block; max-width: 100%; max-height: 72vh; border-radius: 10px; }
+
+/* --------------------- live admin preview --------------------- */
+
+.preview-dock[hidden] { display: none; }
+
+.preview-dock {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  bottom: 14px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: min(820px, calc(100vw - 28px));
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #F5F8FF;
+  box-shadow: 0 30px 80px -30px rgba(16, 37, 74, 0.45);
+}
+
+.preview-dock__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #FFFFFF;
+}
+
+.preview-dock__head > div:first-child { display: flex; flex-direction: column; gap: 2px; }
+.preview-dock__head strong { font-size: 13px; }
+.preview-dock__eyebrow {
+  color: var(--pink);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.preview-dock__controls, .preview-dock__type { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.preview-dock__controls .is-active, .preview-dock__type .is-active { border-color: var(--blue); color: var(--blue); background: var(--accent-soft); }
+.preview-dock__type { padding: 8px 16px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+.preview-dock__type[hidden] { display: none; }
+
+.preview-dock__viewport {
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  display: flex;
+  justify-content: center;
+  background: #EBF2FF;
+}
+
+.preview-dock__frame {
+  width: 100%;
+  max-width: 100%;
+  padding: 18px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  box-shadow: var(--shadow-sm);
+  transition: max-width 0.2s var(--ease);
+}
+
+.preview-dock[data-device="mobile"] .preview-dock__frame { max-width: 390px; }
+
+.preview-dock__frame .reg-form { display: block; }
+.preview-dock__frame .form-section__head { margin-bottom: 10px; }
+.preview-dock__frame .form-grid { grid-template-columns: 1fr 1fr; }
+.preview-dock[data-device="mobile"] .preview-dock__frame .form-grid,
+.preview-dock[data-device="mobile"] .preview-dock__frame .form-grid--person,
+.preview-dock[data-device="mobile"] .preview-dock__frame .form-grid--three { grid-template-columns: 1fr; }
+
+@media (max-width: 720px) {
+  .credential-grid, .credential-grid--verify { grid-template-columns: 1fr; }
+  .preview-dock__frame .form-grid { grid-template-columns: 1fr; }
+}

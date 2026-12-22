@@ -27,6 +27,12 @@ export class ApplicationRepository extends BaseRepository {
     return (await this.getByIndex('by_code', String(code ?? '').trim().toUpperCase())) ?? null;
   }
 
+  async findByVerifyCode(code) {
+    const clean = String(code ?? '').trim();
+    if (!/^\d{4}$/.test(clean)) return null;
+    return (await this.getByIndex('by_verifyCode', clean)) ?? null;
+  }
+
   async getByStatus(status) {
     return this.getAllByIndex('by_status', status);
   }

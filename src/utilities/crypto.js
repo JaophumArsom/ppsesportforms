@@ -54,6 +54,17 @@ export function randomSecret() {
   return `TRK-${randomCode(4)}-${randomCode(4)}-${randomCode(4)}-${randomCode(4)}`;
 }
 
+/** Uniform 4-digit verification code (0000–9999) using rejection sampling. */
+export function verifyCode(length = 4) {
+  let out = '';
+  while (out.length < length) {
+    for (const byte of randomBytes(length * 2)) {
+      if (byte < 250 && out.length < length) out += String(byte % 10);
+    }
+  }
+  return out;
+}
+
 export function applicationCode(date = new Date()) {
   const yy = String(date.getFullYear() % 100).padStart(2, '0');
   const mm = String(date.getMonth() + 1).padStart(2, '0');

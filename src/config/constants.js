@@ -85,19 +85,31 @@ export const ANNOUNCEMENT_STATUS = Object.freeze({
 });
 
 export const FIELD_TYPES = Object.freeze([
-  { value: 'text', label: 'ข้อความสั้น (Text)' },
+  { value: 'text', label: 'คำตอบสั้น (Short Answer)' },
+  { value: 'textarea', label: 'คำตอบยาว (Paragraph)' },
+  { value: 'radio', label: 'เลือกหนึ่งคำตอบ (Multiple Choice)' },
+  { value: 'multiselect', label: 'เลือกได้หลายคำตอบ (Checkboxes)' },
+  { value: 'select', label: 'รายการตัวเลือก (Dropdown)' },
+  { value: 'image', label: 'อัปโหลดรูปภาพ (Image Upload)' },
+  { value: 'checkbox', label: 'ช่องยืนยัน (Single Checkbox)' },
   { value: 'number', label: 'ตัวเลข (Number)' },
   { value: 'phone', label: 'เบอร์โทรศัพท์ (Phone)' },
   { value: 'email', label: 'อีเมล (Email)' },
   { value: 'date', label: 'วันที่ (Date)' },
   { value: 'time', label: 'เวลา (Time)' },
   { value: 'url', label: 'ลิงก์ (URL)' },
-  { value: 'select', label: 'ตัวเลือก (Select)' },
-  { value: 'radio', label: 'ตัวเลือกอย่างเดียว (Radio)' },
-  { value: 'checkbox', label: 'ช่องทำเครื่องหมาย (Checkbox)' },
-  { value: 'multiselect', label: 'เลือกได้หลายข้อ (Multi-select)' },
-  { value: 'textarea', label: 'ข้อความยาว (Textarea)' },
 ]);
+
+/** Shared media constraints for answer image uploads (both online & local). */
+export const ANSWER_IMAGE = Object.freeze({
+  maxBytes: 2 * 1024 * 1024,
+  maxFiles: 3,
+  types: Object.freeze(['image/png', 'image/jpeg', 'image/webp']),
+  accept: 'image/png,image/jpeg,image/webp',
+});
+
+/** 4-digit human-friendly verification code shown to applicants. */
+export const VERIFY_CODE = Object.freeze({ length: 4, pattern: /^\d{4}$/ });
 
 export const GRADES = Object.freeze(['ม.1', 'ม.2', 'ม.3', 'ม.4', 'ม.5', 'ม.6']);
 

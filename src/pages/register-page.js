@@ -93,7 +93,12 @@ function renderSuccess(ctx, application, secret) {
         <h1>ส่งใบสมัครสำเร็จ<span class="dot-accent">.</span></h1>
         <p class="success-card__lead">ระบบบันทึกใบสมัครสำหรับ <strong>${application.activityTitle}</strong> เรียบร้อยแล้ว</p>
 
-        <div class="credential-grid">
+        <div class="credential-grid credential-grid--verify">
+          <div class="credential credential--verify">
+            <span class="credential__label">รหัสตรวจสอบ 4 หลัก</span>
+            <strong class="credential__verify-code">${application.verifyCode ?? ''}</strong>
+            <button class="btn btn--ghost btn--sm" type="button" data-copy="${application.verifyCode ?? ''}">${icon('copy', { size: 15 })} คัดลอก</button>
+          </div>
           <div class="credential">
             <span class="credential__label">รหัสใบสมัคร</span>
             <strong>${application.code}</strong>
@@ -106,7 +111,7 @@ function renderSuccess(ctx, application, secret) {
           </div>
         </div>
 
-        ${notice('warning', 'เก็บรหัสติดตามไว้ให้ดี', 'ด้วยเหตุผลด้านความปลอดภัย ระบบจัดเก็บรหัสติดตามในรูปแบบแฮชและไม่สามารถแสดงซ้ำได้ หากทำหายกรุณาติดต่อผู้ดูแลกิจกรรม')}
+        ${notice('warning', 'เก็บรหัสติดตามไว้ให้ดี', 'ใช้รหัสตรวจสอบ 4 หลักร่วมกับรหัสติดตามเพื่อเช็กสถานะได้ทันที ระบบจัดเก็บรหัสติดตามในรูปแบบแฮชและไม่สามารถแสดงซ้ำได้ หากทำหายกรุณาติดต่อผู้ดูแลกิจกรรม')}
 
         <div class="success-card__actions">
           <a class="btn btn--primary" href="#/track">ไปหน้าติดตามใบสมัคร ${icon('arrowRight', { size: 17 })}</a>
@@ -185,6 +190,10 @@ function renderForm(ctx, info, type) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (form.dataset.busy === 'true') return;
+    if (form.dataset.uploading === 'true') {
+      toast.error('กำลังอัปโหลดรูปภาพ กรุณารอสักครู่ก่อนส่งใบสมัคร');
+      return;
+    }
 
     const { valid, payload } = validateRegistrationForm(form, activity);
     if (!valid) {

@@ -37,7 +37,18 @@ export function normalizeAnswers(fields = [], answers = {}) {
   const out = {};
   for (const field of fields) {
     const value = answers?.[field.name];
-    if (field.type === 'checkbox') out[field.name] = Boolean(value);
+    if (field.type === 'image') {
+      const items = Array.isArray(value) ? value : (value ? [value] : []);
+      out[field.name] = items
+        .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+        .map((item) => ({
+          kind: item.kind === 'data' ? 'data' : 'storage',
+          ...(item.kind === 'data' ? { url: String(item.url ?? '') } : { path: String(item.path ?? '') }),
+          name: String(item.name ?? 'image').slice(0, 120),
+          type: String(item.type ?? '').slice(0, 40),
+          size: Number(item.size) || 0,
+        }));
+    } else if (field.type === 'checkbox') out[field.name] = Boolean(value);
     else if (field.type === 'multiselect') {
       out[field.name] = Array.isArray(value)
         ? value.map((item) => String(item).trim()).filter(Boolean)

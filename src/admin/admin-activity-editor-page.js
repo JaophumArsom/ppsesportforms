@@ -1,5 +1,5 @@
 import {
-  clearFormErrors, formValues, html, qs, setFieldError,
+  clearFormErrors, formValues, html, qs, setFieldError, throttle,
 } from '../utilities/dom.js';
 import { adminLayout } from '../layouts/admin-layout.js';
 import { icon } from '../components/icons.js';
@@ -9,7 +9,7 @@ import {
   chip, demoBadge, emptyState, notice, selectField, skeletonPage, switchField, textField, textareaField,
 } from '../components/ui.js';
 import {
-  ACTIVITY_CATEGORIES, ACTIVITY_STATUS, ACTIVITY_TYPES, FIELD_TYPES, GRADES, REGISTRATION_MODES,
+  ACTIVITY_CATEGORIES, ACTIVITY_STATUS, ACTIVITY_TYPES, ANSWER_IMAGE, FIELD_TYPES, GRADES, REGISTRATION_MODES,
 } from '../config/constants.js';
 import { fromDateTimeLocal, toDateTimeLocal } from '../utilities/format.js';
 import { uuid } from '../utilities/crypto.js';
@@ -17,6 +17,7 @@ import { ActivityService } from '../services/activity-service.js';
 import { GameService } from '../services/game-service.js';
 import { AuthService } from '../services/auth-service.js';
 import { MediaService } from '../services/media-service.js';
+import { renderRegistrationForm } from '../components/registration-form.js';
 
 function fieldTypeLabel(type) {
   return FIELD_TYPES.find((item) => item.value === type)?.label ?? type;
@@ -135,6 +136,7 @@ export async function adminActivityEditorPage(ctx) {
         </div>
       </div>
       <div class="editor-topbar__actions">
+        <button class="btn btn--secondary btn--sm" type="button" data-preview>${icon('eye', { size: 16 })} พรีวิวฟอร์ม</button>
         ${isPublished
           ? html`<button class="btn btn--primary btn--sm" type="button" data-save="keep">${icon('save', { size: 16 })} บันทึกการเปลี่ยนแปลง</button>`
           : html`<button class="btn btn--ghost btn--sm" type="button" data-save="draft">${icon('save', { size: 16 })} บันทึกฉบับร่าง</button>
@@ -193,7 +195,7 @@ export async function adminActivityEditorPage(ctx) {
                   <button class="btn btn--ghost btn--sm" type="button" data-remove-cover ${state.cover ? '' : 'hidden'}>${icon('trash', { size: 16 })} ลบภาพ</button>
                 </div>
                 <p class="hint">PNG / JPG / WebP / SVG · แนะนำ 1200×675 px · ไม่เกิน 2 MB</p>
-                <p class="hint hint--muted">${icon('database', { size: 13 })} ภาพถูกเก็บเป็น Data URL ใน IndexedDB ของเครื่องนี้ ไม่มีการอัปโหลดออกนอกเครื่อง</p>
+                <p class="hint hint--muted">${icon('database', { size: 13 })} โหมดออนไลน์อัปโหลดภาพปกไปยัง Firebase Storage · โหมด Local เก็บเป็น Data URL ใน IndexedDB ของเครื่องนี้</p>
               </div>
             </div>
           </section>
@@ -280,13 +282,35 @@ export async function adminActivityEditorPage(ctx) {
             <ul>
               <li>กำหนดช่วงรับสมัครชัดเจน ระบบจะคำนวณสถานะเปิด/ปิดให้อัตโนมัติ</li>
               <li>โหมด “บังคับ” ใช้เมื่อต้องการเปิดหรือปิดรับสมัครทันที</li>
-              <li>แบบฟอร์มคำถามจะถูกสร้างให้ผู้สมัครตาม schema ที่กำหนด</li>
-              <li>ข้อมูลจะถูกบันทึกในเครื่องนี้เท่านั้น</li>
+              <li>แบบฟอร์มคำถามจะถูกสร้างให้ผู้สมัครตาม schema ที่กำหนด และกด “พรีวิวฟอร์ม” เพื่อดูผลแบบเรียลไทม์ได้</li>
+              <li>ข้อมูลซิงก์แบบเรียลไทม์ผ่าน Firebase ในโหมดออนไลน์ หรือเก็บในเครื่องนี้ในโหมด Local</li>
             </ul>
           </div>
         </aside>
       </div>
     </form>
+
+    <div class="preview-dock" data-preview-dock hidden>
+      <header class="preview-dock__head">
+        <div>
+          <span class="preview-dock__eyebrow">LIVE PREVIEW · ยังไม่บันทึก</span>
+          <strong>ตัวอย่างฟอร์มที่ผู้สมัครจะเห็น</strong>
+        </div>
+        <div class="preview-dock__controls">
+          <button class="btn btn--ghost btn--xs" type="button" data-preview-device="desktop">เดสก์ท็อป</button>
+          <button class="btn btn--ghost btn--xs" type="button" data-preview-device="mobile">มือถือ</button>
+          <button class="icon-btn" type="button" data-preview-close aria-label="ปิดพรีวิว">${icon('x', { size: 18 })}</button>
+        </div>
+      </header>
+      <div class="preview-dock__type" data-preview-type-bar hidden>
+        <span>ประเภทการสมัครในตัวอย่าง:</span>
+        <button class="btn btn--ghost btn--xs" type="button" data-preview-type="individual">รายบุคคล</button>
+        <button class="btn btn--ghost btn--xs" type="button" data-preview-type="team">แบบทีม</button>
+      </div>
+      <div class="preview-dock__viewport">
+        <div class="preview-dock__frame" data-preview-body></div>
+      </div>
+    </div>
   </div>`;
 
   ctx.render(adminLayout({ content, active: 'activities', session, title: pageTitle }));
@@ -294,11 +318,80 @@ export async function adminActivityEditorPage(ctx) {
   /* ------------------------- interactions ------------------------- */
   const form = qs('#activity-form');
   const list = qs('#custom-field-list');
+  const previewDock = qs('[data-preview-dock]');
+  const previewBody = qs('[data-preview-body]');
+  const previewTypeBar = qs('[data-preview-type-bar]');
+  const preview = { open: false, device: 'desktop', type: null };
+
+  const buildPreviewActivity = () => {
+    const values = formValues(form);
+    const game = games.find((item) => item.id === values.gameId);
+    return {
+      id: draft.id,
+      title: values.title || 'ยังไม่ได้ระบุชื่อกิจกรรม',
+      summary: values.summary,
+      type: ['individual', 'team', 'both'].includes(values.type) ? values.type : 'individual',
+      teamMin: Math.max(2, Number(values.teamMin) || 2),
+      teamMax: Math.max(2, Number(values.teamMax) || 5),
+      substitutesMax: Math.max(0, Math.min(10, Number(values.substitutesMax) || 0)),
+      consentText: values.consentText,
+      customFields: state.customFields,
+      cover: state.cover,
+      game: game ? { name: game.name } : null,
+    };
+  };
+
+  const renderPreview = () => {
+    if (!preview.open || !previewBody) return;
+    const activity = buildPreviewActivity();
+    const type = activity.type === 'both'
+      ? (preview.type ?? 'individual')
+      : (activity.type === 'team' ? 'team' : 'individual');
+    if (previewTypeBar) {
+      previewTypeBar.hidden = activity.type !== 'both';
+      previewTypeBar.querySelectorAll('[data-preview-type]').forEach((button) => {
+        button.classList.toggle('is-active', button.dataset.previewType === type);
+      });
+    }
+    previewBody.innerHTML = renderRegistrationForm({
+      activity, type, mode: 'register', formId: 'preview-registration-form',
+    }).value;
+    const previewForm = previewBody.querySelector('#preview-registration-form');
+    if (!previewForm) return;
+    previewForm.addEventListener('submit', (event) => event.preventDefault());
+    const submit = previewForm.querySelector('[data-submit]');
+    if (submit) {
+      submit.disabled = true;
+      submit.title = 'พรีวิวเท่านั้น ไม่สามารถส่งใบสมัครได้';
+    }
+    previewForm.querySelectorAll('[data-image-field]').forEach((wrapper) => {
+      const input = wrapper.querySelector('.image-field__input');
+      const status = wrapper.querySelector('[data-image-status]');
+      const errorNode = wrapper.querySelector('[data-image-error]');
+      input?.addEventListener('change', () => {
+        const files = [...(input.files ?? [])];
+        input.value = '';
+        const invalid = files.find((file) => !ANSWER_IMAGE.types.includes(file.type));
+        const oversized = files.find((file) => file.size > ANSWER_IMAGE.maxBytes);
+        if (errorNode) {
+          errorNode.textContent = invalid
+            ? 'รองรับเฉพาะไฟล์ PNG, JPG หรือ WebP'
+            : oversized
+              ? `ไฟล์มีขนาดใหญ่เกินกำหนด (สูงสุด ${Math.round(ANSWER_IMAGE.maxBytes / 1024 / 1024)} MB ต่อรูป)`
+              : '';
+        }
+        if (status) status.textContent = files.length ? `ตัวอย่าง: เลือกไฟล์ ${files.map((file) => file.name).join(', ')}` : '';
+      });
+    });
+  };
+
+  const schedulePreview = throttle(() => renderPreview(), 120);
 
   const refreshFields = () => {
     if (list) list.innerHTML = fieldListMarkup(state.customFields).value;
     const counter = qs('[data-field-count]');
     if (counter) counter.textContent = String(state.customFields.length);
+    if (preview.open) renderPreview();
   };
 
   const refreshCover = () => {
@@ -329,6 +422,46 @@ export async function adminActivityEditorPage(ctx) {
   qs('[data-remove-cover]')?.addEventListener('click', () => {
     state.cover = null;
     refreshCover();
+    if (preview.open) renderPreview();
+  });
+
+  form?.addEventListener('input', () => { if (preview.open) schedulePreview(); });
+  form?.addEventListener('change', () => { if (preview.open) schedulePreview(); });
+
+  qs('[data-preview]')?.addEventListener('click', () => {
+    preview.open = true;
+    if (previewDock) {
+      previewDock.hidden = false;
+      previewDock.dataset.device = preview.device;
+      previewDock.querySelectorAll('[data-preview-device]').forEach((button) => {
+        button.classList.toggle('is-active', button.dataset.previewDevice === preview.device);
+      });
+    }
+    renderPreview();
+  });
+
+  previewDock?.addEventListener('click', (event) => {
+    const close = event.target.closest('[data-preview-close]');
+    if (close) {
+      preview.open = false;
+      previewDock.hidden = true;
+      if (previewBody) previewBody.innerHTML = '';
+      return;
+    }
+    const device = event.target.closest('[data-preview-device]');
+    if (device) {
+      preview.device = device.dataset.previewDevice;
+      previewDock.dataset.device = preview.device;
+      previewDock.querySelectorAll('[data-preview-device]').forEach((button) => {
+        button.classList.toggle('is-active', button.dataset.previewDevice === preview.device);
+      });
+      return;
+    }
+    const typeButton = event.target.closest('[data-preview-type]');
+    if (typeButton) {
+      preview.type = typeButton.dataset.previewType;
+      renderPreview();
+    }
   });
 
   const typeSelect = form?.querySelector('[name="type"]');

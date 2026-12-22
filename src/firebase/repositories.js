@@ -274,6 +274,7 @@ export class FirebaseApplicationRepository extends FirestoreRepository {
       if (search) {
         const haystack = [
           application.code,
+          application.verifyCode,
           application.activityTitle,
           application.gameName,
           application.type === 'team' ? application.team?.name : `${application.applicant?.firstName ?? ''} ${application.applicant?.lastName ?? ''}`,
@@ -308,6 +309,7 @@ export class FirebaseApplicationRepository extends FirestoreRepository {
   trackingProjection(application) {
     return clean({
       code: application.code,
+      verifyCode: application.verifyCode ?? '',
       activityTitle: application.activityTitle,
       gameName: application.gameName,
       type: application.type,
@@ -397,6 +399,7 @@ export class FirebaseApplicationRepository extends FirestoreRepository {
         batch.update(activityRef, updates);
       }
       if (current.code) batch.delete(f.doc(db, 'applicationCodes', current.code));
+      if (current.verifyCode) batch.delete(f.doc(db, 'applicationVerifyCodes', current.verifyCode));
       for (const key of current.personKeys ?? []) {
         batch.delete(f.doc(db, 'applicationDedupe', `${current.activityId}__${key}`));
       }
