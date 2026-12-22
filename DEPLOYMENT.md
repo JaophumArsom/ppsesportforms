@@ -17,36 +17,25 @@
 
 ## 3 ขั้นตอนให้ระบบออนไลน์ทำงาน
 
-### 1. Firebase Console (ครั้งเดียว)
+### 1. Firebase Console (ครั้งเดียว · **ยังเหลือขั้นตอนนี้**)
 
-1. <https://console.firebase.google.com> → โปรเจกต์ `ppsesportforms`
-2. **Authentication → Sign-in method** → เปิด **Email/Password** (มีผู้ใช้ `admin@ppsesportforms.local` / `Admin1234` แล้ว ไม่ต้องสร้างใหม่)
-3. **Firestore Database** → เปิดใช้งาน (region `asia-southeast1`) และ **Storage** → เปิดใช้งาน
-4. **Project settings → Service accounts → Generate new private key** → ดาวน์โหลดไฟล์ JSON (ห้าม commit)
+1. <https://console.firebase.google.com/project/ppsesportforms> → โปรเจกต์ `ppsesportforms`
+2. **Authentication → Sign-in method** → เปิด **Email/Password** ✅ ทำแล้ว
+3. **Build → Firestore Database → Create database** → เลือก **Cloud Firestore** → region `asia-southeast1` → **Production mode** → **Enable**
+   - ⚠️ **ขั้นตอนนี้สำคัญที่สุด** ปัจจุบัน API `firestore.googleapis.com` ยังไม่เปิด ทำให้ Actions error `403 Permission denied to get service [firestore.googleapis.com]` และหน้าเว็บขึ้น `ไม่สามารถโหลดข้อมูลจาก Firestore ได้`
+4. **Build → Storage → Get started** → **Enable** (ใช้เฉพาะตอนอัปโหลดรูปใน Admin ถ้าไม่เปิด Actions จะข้ามขั้นตอน Storage ไปโดยไม่ทำให้ deploy ล้มเหลว)
+5. **Project settings → Service accounts → Generate new private key** ✅ ทำแล้ว (ใส่ใน GitHub Secret แล้ว)
 
-### 2. GitHub Secrets + Push โค้ด
+### 2. GitHub Secrets + Push โค้ด ✅ ทำแล้ว
 
-ใน <https://github.com/JaophumArsom/ppsesportforms> → **Settings → Secrets and variables → Actions → New repository secret** เพิ่ม 2 ตัว:
+`FIREBASE_SERVICE_ACCOUNT` และ `ADMIN_UID` (`BZnf2pCohQYHtvz6DYSMYR9oh3t1`) ตั้งค่าเรียบร้อยแล้ว และ **Admin claim `admin: true` ถูกให้แล้ว** (Actions รันขั้น `Grant admin claim` สำเร็จ)
 
-| Secret | ค่า |
-|---|---|
-| `FIREBASE_SERVICE_ACCOUNT` | เนื้อหาไฟล์ JSON จากข้อ 1.4 ทั้งก้อน |
-| `ADMIN_UID` | `BZnf2pCohQYHtvz6DYSMYR9oh3t1` |
+โค้ดล่าสุด push ขึ้น `main` แล้ว รวมไฟล์ dot/`.github/workflows/deploy.yml`:
 
-จากนั้น **push โค้ดจากเครื่อง (รวมไฟล์ dot/`.github/workflows/deploy.yml`) ขึ้น `main`**:
+- **GitHub Actions (`deploy.yml`)** → deploy `firestore.rules`, `firestore.indexes.json`, Firebase Hosting, (Storage แบบ optional) และอัปเดต claim `admin: true`
+- **Vercel** → รัน `node scripts/vercel-build.mjs` สร้าง `.vercel/output/static` เฉพาะไฟล์เว็บ (ไม่มี SPA rewrite ทับ JS/CSS อีก) ✅ Vercel เสิร์ฟ JS/CSS ถูกต้องแล้ว
 
-```bash
-git add .
-git commit -m "Online realtime via Firestore + deterministic Vercel build"
-git push origin main
-```
-
-ทุกครั้งที่ push `main` ระบบทำงานให้เอง:
-
-- **GitHub Actions (`deploy.yml`)** → deploy `firestore.rules`, `firestore.indexes.json`, `storage.rules`, Firebase Hosting และอัปเดต claim `admin: true` ให้ `ADMIN_UID`
-- **Vercel** → รัน `node scripts/vercel-build.mjs` สร้าง `.vercel/output/static` เฉพาะไฟล์เว็บ (ไม่มี SPA rewrite ทับ JS/CSS อีก)
-
-> ถ้าต้องการให้ GitHub Actions ช่วย commit/push ให้ รันคำสั่งข้างต้นในโฟลเดอร์โปรเจกต์นี้หลังตั้งค่า credentials ของ Git แล้วแจ้งผมได้ครับ
+**สิ่งที่ต้องทำต่อคือข้อ 1.3 (สร้าง Firestore Database)** เสร็จแล้วกด **Actions → Deploy Firebase → Re-run all jobs** อีกครั้งครับ
 
 ### 3. เปิดใช้งาน
 
@@ -90,6 +79,7 @@ git push origin main
 |---|---|
 | หน้าเว็บค้างที่ Boot / JS เป็น `text/html` | Vercel ยังใช้ build เก่า → push `vercel.json` + `scripts/vercel-build.mjs` ขึ้น `main` แล้วรอ Vercel deploy เสร็จ หรือ redeploy ใน Vercel Dashboard |
 | `permission-denied` ตอน Login Admin | ยังไม่มี claim `admin` → ตั้ง `ADMIN_UID` แล้วรอ Actions รันเสร็จ ออกจากระบบแล้วเข้าใหม่ |
+| Actions error `403 Permission denied to get service [firestore.googleapis.com]` หรือ `[firebasestorage.googleapis.com]` | ยังไม่ได้เปิด Firestore/Storage ใน Firebase Console → ทำข้อ 1.3 / 1.4 แล้ว Re-run Actions (Service Account ไม่มีสิทธิ์เปิด API แทนได้) |
 | `permission-denied` / ไม่โหลดข้อมูล | `firestore.rules` ยังไม่ได้ deploy → รัน Actions `Deploy Firebase` อีกครั้ง (หรือเช็ก Firestore Database เปิดแล้ว) |
 | `auth/unauthorized-domain` | เปิดโดเมนนั้นใน Firebase Auth → Authorized domains (`*.web.app` อนุญาตอัตโนมัติ) |
 | ต้องการใช้ Vercel API แทน | ตั้ง `API_PROVIDER = 'vercel'` + สร้าง Serverless Functions ใน Build Output API และตั้ง env ใน Vercel (ไม่จำเป็นสำหรับการเริ่มต้น) |
