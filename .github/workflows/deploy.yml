@@ -38,6 +38,17 @@ jobs:
           fi
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/service-account.json"
 
+      - name: Start Service Usage check shim
+        run: |
+          node scripts/serviceusage-shim.mjs &
+          echo "FIREBASE_SERVICE_USAGE_URL=http://127.0.0.1:8899" >> "$GITHUB_ENV"
+          for i in $(seq 1 20); do
+            if curl -fsS "http://127.0.0.1:8899/v1/projects/ppsesportforms/services/firestore.googleapis.com" >/dev/null; then
+              break
+            fi
+            sleep 0.3
+          done
+
       - name: Deploy Hosting + Firestore rules/indexes
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/service-account.json
