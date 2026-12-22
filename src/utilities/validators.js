@@ -170,13 +170,12 @@ export function passwordStrength(password) {
   return Math.min(5, score);
 }
 
-export function validateTracking({ code, secret }) {
+export function validateTracking({ code }) {
   const errors = {};
   const clean = String(code ?? '').trim();
   if (!clean) errors.code = 'กรุณากรอกรหัสตรวจสอบ 4 หลัก หรือรหัสใบสมัคร';
   else if (!/^\d{4}$/.test(clean) && !/^PPS-\d{4}-[A-Z2-9]{4}$/i.test(clean)) {
     errors.code = 'รหัสตรวจสอบต้องเป็นตัวเลข 4 หลัก หรือรหัสใบสมัคร PPS-XXXX-XXXX';
   }
-  if (isEmpty(secret)) errors.secret = 'กรุณากรอกรหัสติดตาม (Tracking Secret)';
   return errors;
 }

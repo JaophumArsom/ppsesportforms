@@ -5,7 +5,7 @@ import { readSession } from './session.js';
 /**
  * Records every meaningful admin mutation. Audit logs are local and can be
  * wiped by anyone with access to the browser profile - see README security
- * notes. Never log passwords, tracking secrets or full form answers.
+ * notes. Never log passwords or full form answers.
  */
 export const AuditService = {
   async log(action, { entityType = 'system', entityId = null, summary = '', details = null, actor = null, isDemo = false } = {}) {

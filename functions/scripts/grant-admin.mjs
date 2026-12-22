@@ -2,11 +2,10 @@
  * Grants the `admin: true` custom claim to a Firebase Auth user.
  *
  * Usage:
- *   cd functions
  *   npm install
  *   $env:GOOGLE_APPLICATION_CREDENTIALS="C:\path\to\service-account.json"
  *   $env:FIREBASE_PROJECT_ID="your-firebase-project-id"
- *   node scripts/grant-admin.mjs <uid>
+ *   node functions/scripts/grant-admin.mjs <uid>
  *
  * The user must sign out and sign in again before the claim appears in tokens.
  */

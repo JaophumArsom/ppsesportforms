@@ -8,7 +8,7 @@
 ## สาเหตุที่เว็บ Vercel พัง (ตรวจพบแล้ว)
 
 1. อัปโหลดไฟล์ขึ้น GitHub ผ่านหน้าเว็บ (**Add files via upload**) ทำให้ **ไฟล์ที่ขึ้นต้นด้วยจุด (`/.github`, `/.firebaserc`, `/.gitignore`) ไม่ถูกอัปโหลด** และ Vercel ยังคงตั้งค่า SPA rewrite/framework เดิม → ทุก path รวมถึง `/src/main.js`, `/src/styles/main.css` ถูกส่งกลับเป็น `index.html` (`text/html`) เบราว์เซอร์จึงปฏิเสธโหลด JS/CSS และค้างที่หน้า Boot
-2. ไฟล์โค้ดบน GitHub ยังเป็นเวอร์ชันก่อนหน้า (`BACKEND_MODE = 'auto'`, `API_PROVIDER = 'firestore'` ยังไม่ได้ deploy `firestore.rules`)
+2. ไฟล์โค้ดบน GitHub ยังเป็นเวอร์ชันก่อนหน้า (`BACKEND_MODE = 'auto'` ยังไม่ได้ deploy `firestore.rules`)
 3. Firebase Auth มีบัญชี `admin@ppsesportforms.local` / `Admin1234` แล้ว (UID `BZnf2pCohQYHtvz6DYSMYR9oh3t1`) **แต่ยังไม่มี custom claim `admin: true`** และ **ยังไม่ได้ deploy `firestore.rules`** → เข้า Admin หรืออ่าน Firestore จะถูกปฏิเสธ
 
 **วิธีแก้:** ใช้ Git push โค้ดทั้งหมดจากเครื่อง (ไม่ใช่อัปโหลดผ่านหน้าเว็บ GitHub) → Vercel build ด้วย Build Output API v3 (`scripts/vercel-build.mjs`) ที่ส่งไฟล์ JS/CSS ตรง ๆ พร้อม MIME ถูกต้อง → GitHub Actions deploy `firestore.rules` + ให้สิทธิ์ Admin อัตโนมัติ
@@ -65,9 +65,9 @@
 | `?mode=local` | IndexedDB (Local เดิม, PIN `22114433`) |
 | `?mode=firebase` | บังคับ Firestore แม้บน `localhost` |
 
-`API_PROVIDER = 'firestore'` → สมัคร/ติดตาม/สถิติผ่าน Firestore transaction + `firestore.rules` โดยตรง (Spark ฟรี ไม่ต้องใช้ `api/` หรือ `functions/`)
+สมัคร/ติดตาม/สถิติผ่าน Firestore transaction + `firestore.rules` โดยตรง (Spark ฟรี ไม่ต้องมี `api/` หรือ Cloud Functions)
 
-> **สำคัญ:** อย่า deploy `functions/` ที่มี Firestore trigger พร้อมกับโหมดนี้ เพราะตัวนับจำนวนรับ/สถิติจะถูกปรับซ้ำ (deploy.yml ไม่ได้ deploy functions อยู่แล้ว)
+> **สำคัญ:** ไม่มี Cloud Functions ในโปรเจกต์ (เหลือเพียง `functions/scripts/grant-admin.mjs` สำหรับให้สิทธิ์ Admin) เพื่อไม่ให้ตัวนับจำนวนรับ/สถิติถูกปรับซ้ำ
 
 > ข้อมูล Local (IndexedDB) เดิมไม่ซิงก์ขึ้น Firestore อัตโนมัติ ต้องสร้างเกม/กิจกรรมใหม่บนระบบออนไลน์
 
@@ -83,7 +83,7 @@
 | Actions error `403 The caller does not have permission` ตอน `checking firestore.rules for compilation errors` | ต้องเปิด **Firebase Rules API** <https://console.cloud.google.com/apis/library/firebaserules.googleapis.com?project=ppsesportforms> และให้ Service Account มีสิทธิ์ **Firebase Admin** (`roles/firebase.admin`) ใน <https://console.cloud.google.com/iam-admin/iam?project=ppsesportforms> |
 | `permission-denied` / ไม่โหลดข้อมูล | `firestore.rules` ยังไม่ได้ deploy → รัน Actions `Deploy Firebase` อีกครั้ง (หรือเช็ก Firestore Database เปิดแล้ว) |
 | `auth/unauthorized-domain` | เปิดโดเมนนั้นใน Firebase Auth → Authorized domains (`*.web.app` อนุญาตอัตโนมัติ) |
-| ต้องการใช้ Vercel API แทน | ตั้ง `API_PROVIDER = 'vercel'` + สร้าง Serverless Functions ใน Build Output API และตั้ง env ใน Vercel (ไม่จำเป็นสำหรับการเริ่มต้น) |
+| ต้องการตรวจสอบกฎ Firestore | รัน `firebase deploy --only firestore:rules,firestore:indexes --project ppsesportforms` หรือดู merged rules ใน Console |
 | หน้าเว็บขึ้นแคชเก่า | Hard refresh (`Ctrl+Shift+R`) หรือล้าง Service Worker/Cache Storage |
 
 ---
@@ -92,6 +92,6 @@
 
 - `applications` อ่านได้เฉพาะ Admin ที่มี claim `admin: true`
 - `firestore.rules` บังคับสถานะกิจกรรม/จำนวนรับ/การกันซ้ำ/ห้าม PII ใน `tracking`
-- `tracking/{hash}` ใช้ SHA-256 ของรหัสใบสมัคร + รหัสติดตาม
+- `tracking/{code}` เป็น projection ที่ไม่มี PII คีย์ด้วยรหัสใบสมัคร (รหัสตรวจสอบ 4 หลักจะแปลงเป็นรหัสใบสมัครผ่าน `applicationVerifyCodes/{verifyCode}` ก่อนอ่าน)
 - **ห้าม commit** ไฟล์ service account JSON หรือ secret ลง GitHub
 - แนะนำเปิด **Firebase App Check (reCAPTCHA)** ก่อนเปิดรับสมัครจริง

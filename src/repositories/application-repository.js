@@ -60,6 +60,7 @@ export class ApplicationRepository extends BaseRepository {
       if (search) {
         const haystack = [
           application.code,
+          application.verifyCode,
           application.activityTitle,
           application.gameName,
           applicationDisplayName(application),

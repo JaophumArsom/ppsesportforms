@@ -1795,11 +1795,6 @@ a.contact-card__row:hover strong { color: var(--accent); }
   background: rgba(255, 255, 255, 0.55);
 }
 
-.credential--secret {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-}
-
 .credential__label {
   color: var(--muted);
   font-size: 8.5px;

@@ -238,7 +238,6 @@ export async function adminApplicationDetailPage(ctx) {
           <dl>
             <div><dt>รหัสตรวจสอบ 4 หลัก</dt><dd class="mono">${application.verifyCode ?? '—'}</dd></div>
             <div><dt>รหัสใบสมัคร</dt><dd class="mono">${application.code}</dd></div>
-            <div><dt>รหัสติดตาม</dt><dd>จัดเก็บแบบแฮช (SHA-256) ไม่สามารถแสดงซ้ำได้</dd></div>
             <div><dt>ช่องทาง</dt><dd>${application.source === 'demo' ? 'ข้อมูล DEMO' : 'เว็บไซต์'}</dd></div>
             <div><dt>จำนวนสมาชิก</dt><dd>${people.length} คน</dd></div>
             <div><dt>สถานะปัจจุบัน</dt><dd>${chip(APPLICATION_STATUS[application.status]?.label ?? application.status, APPLICATION_STATUS[application.status]?.tone ?? 'neutral')}</dd></div>

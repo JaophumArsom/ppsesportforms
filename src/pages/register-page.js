@@ -84,7 +84,7 @@ function renderTypeChooser(ctx, info) {
   ctx.render(publicLayout({ content, active: 'activities', title: 'เลือกประเภทการสมัคร' }));
 }
 
-function renderSuccess(ctx, application, secret) {
+function renderSuccess(ctx, application) {
   const content = html`<section class="section success-page">
     <div class="container narrow">
       <div class="success-card">
@@ -104,17 +104,12 @@ function renderSuccess(ctx, application, secret) {
             <strong>${application.code}</strong>
             <button class="btn btn--ghost btn--sm" type="button" data-copy="${application.code}">${icon('copy', { size: 15 })} คัดลอก</button>
           </div>
-          <div class="credential credential--secret">
-            <span class="credential__label">รหัสติดตาม · แสดงเพียงครั้งเดียว</span>
-            <strong>${secret}</strong>
-            <button class="btn btn--ghost btn--sm" type="button" data-copy="${secret}">${icon('copy', { size: 15 })} คัดลอก</button>
-          </div>
         </div>
 
-        ${notice('warning', 'เก็บรหัสติดตามไว้ให้ดี', 'ใช้รหัสตรวจสอบ 4 หลักร่วมกับรหัสติดตามเพื่อเช็กสถานะได้ทันที ระบบจัดเก็บรหัสติดตามในรูปแบบแฮชและไม่สามารถแสดงซ้ำได้ หากทำหายกรุณาติดต่อผู้ดูแลกิจกรรม')}
+        ${notice('warning', 'เก็บรหัสตรวจสอบ 4 หลักไว้ให้ดี', 'ใช้รหัสตรวจสอบ 4 หลักหรือรหัสใบสมัครเพื่อเช็กสถานะได้ทันที โดยหน้าติดตามแสดงเฉพาะสถานะและหมายเหตุจากผู้ดูแล ไม่แสดงข้อมูลส่วนตัว')}
 
         <div class="success-card__actions">
-          <a class="btn btn--primary" href="#/track">ไปหน้าติดตามใบสมัคร ${icon('arrowRight', { size: 17 })}</a>
+          <a class="btn btn--primary" href="#/track?code=${encodeURIComponent(application.verifyCode || application.code)}">ไปหน้าติดตามใบสมัคร ${icon('arrowRight', { size: 17 })}</a>
           <a class="btn btn--ghost" href="#/activities">ดูกิจกรรมอื่น</a>
         </div>
         ${application.isDemo ? html`<p class="success-card__demo">${demoBadge(true)} ใบสมัครนี้เป็นข้อมูลตัวอย่าง</p>` : ''}
@@ -209,13 +204,13 @@ function renderForm(ctx, info, type) {
     submitButton.textContent = 'กำลังส่งใบสมัคร...';
 
     try {
-      const { application, secret } = await ApplicationService.submit({
+      const { application } = await ApplicationService.submit({
         activityId: activity.id,
         type,
         payload,
         consent: Boolean(form.querySelector('[name="consent"]')?.checked),
       });
-      renderSuccess(ctx, application, secret);
+      renderSuccess(ctx, application);
     } catch (error) {
       if (error?.fields) applyFormErrors(form, error.fields);
       toast.error(error?.message || 'ไม่สามารถส่งใบสมัครได้');

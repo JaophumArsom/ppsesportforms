@@ -6,13 +6,6 @@
   "storage": {
     "rules": "storage.rules"
   },
-  "functions": [
-    {
-      "source": "functions",
-      "codebase": "default",
-      "runtime": "nodejs22"
-    }
-  ],
   "hosting": {
     "public": ".",
     "ignore": [
@@ -20,7 +13,6 @@
       ".firebaserc",
       "**/.*",
       "**/node_modules/**",
-      "api/**",
       "functions/**",
       "scripts/**",
       "*.md",

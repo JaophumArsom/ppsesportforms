@@ -36,8 +36,6 @@
 
 ```js
 export const BACKEND_MODE = 'firebase';   // ค่าเริ่มต้น = ออนไลน์
-export const API_PROVIDER = 'firestore';  // สมัคร/ติดตาม/สถิติผ่าน Firestore transaction โดยตรง
-export const FUNCTIONS_REGION = 'asia-southeast1'; // ใช้เฉพาะกรณีเลือก firebase-functions
 export const ADMIN_LOGIN_ALIASES = { admin: 'admin@ppsesportforms.local' };
 export const FIREBASE_SDK_VERSION = '13.5.1';
 export function resolveBackendMode() {
@@ -73,9 +71,7 @@ Firebase Web Config ในไฟล์เดียวกันเป็น **pub
 ```js
 configureRepositories(firebaseRepositories);
 setAuthServiceImplementation(firebaseAuthService);
-setOnlineGateway(API_PROVIDER === 'vercel' ? vercelGateway
-  : API_PROVIDER === 'firebase-functions' ? firebaseGateway
-  : directGateway);   // ← ค่าเริ่มต้น
+setOnlineGateway(directGateway);
 await initializeFirebaseAuth();
 startLiveSync().catch(...);
 ```
@@ -91,9 +87,10 @@ startLiveSync().catch(...);
 | `announcements/{id}` | ประกาศ | ทุกคนถ้า `published` หรือ Admin | Admin |
 | `settings/{key}` (`site`, `theme`, `registration`, `system`, `auth`) | ตั้งค่าเว็บ/ธีม | ทุกคน | Admin |
 | `applications/{autoId}` | **ข้อมูลส่วนตัวผู้สมัคร** (PII) | **Admin เท่านั้น** | Admin หรือสาธารณะผ่าน transaction ที่ rules ตรวจความถูกต้อง |
-| `tracking/{sha256}` | projection ไม่มี PII คีย์ด้วย SHA-256 ของ `CODE:SECRET` | ทุกคน (ต้องรู้ hash) | Admin หรือสาธารณะผ่าน transaction |
+| `tracking/{CODE}` | projection ไม่มี PII คีย์ด้วยรหัสใบสมัคร | `get` ทุกคน (ต้องรู้รหัส), `list` ปฏิเสธ | Admin หรือสาธารณะผ่าน transaction |
 | `applicationDedupe/{activityId}__{studentId}` | ล็อกกันซ้ำเลขประจำตัวนักเรียนต่อกิจกรรม | `get` ทุกคน, `list` Admin | Admin หรือสาธารณะผ่าน transaction |
 | `applicationCodes/{CODE}` | กันรหัสใบสมัครซ้ำ | `get` ทุกคน, `list` Admin | Admin หรือสาธารณะผ่าน transaction |
+| `applicationVerifyCodes/{verifyCode}` | ล็อกกันซ้ำรหัสตรวจสอบ 4 หลัก พร้อม `code` ของใบสมัคร | `get` ทุกคน, `list` Admin | Admin หรือสาธารณะผ่าน transaction |
 | `stats/public` | ตัวนับรวมหน้าแรก (`total`, `approved`, `pending`, `reviewing`, `waitlisted`, `rejected`, `individuals`, `teams`, `applicants`) | ทุกคน | Admin หรือสาธารณะแบบ increment ตาม `publicStatsIncrement()` |
 | `auditLogs/{id}` | บันทึกการกระทำ Admin | Admin | Admin (ห้าม update/delete) |
 | `admins/{uid}` | ข้อมูล Admin | Admin | ห้ามเขียนจาก client |
@@ -104,8 +101,8 @@ startLiveSync().catch(...);
 - `isAdmin()` = `request.auth != null && request.auth.token.admin == true`
 - `isRegistrationCounterUpdate(before, after)` บังคับว่า counter ของกิจกรรมเพิ่มได้แค่ `registrationCount + 1` และ `pendingCount` หรือ `approvedCount` + 1 และไม่เกิน `registrationLimit`
 - `publicStatsIncrement()` บังคับ `total + 1`, ผลรวม `individuals + teams + 1`, `applicants` เพิ่ม 1–30, ห้ามแก้ฟิลด์อื่น
-- `applications` ตรวจรูปแบบรหัส `^PPS-[0-9]{4}-[A-Z2-9]{4}$`, `secretHash` ยาว 64, `personKeys` 1–30, `source == 'online'`, `isDemo == false`, กิจกรรมต้อง `published`
-- `tracking` จำกัด field ให้ไม่มี PII (`hasOnly([...])`)
+- `applications` ตรวจรูปแบบรหัส `^PPS-[0-9]{4}-[A-Z2-9]{4}$`, `verifyCode` 4 หลัก, `personKeys` 1–30, `source == 'online'`, `isDemo == false`, กิจกรรมต้อง `published`
+- `tracking` จำกัด field ให้ไม่มี PII (`hasOnly([...])`) และห้าม `list`
 
 ---
 
@@ -120,13 +117,13 @@ startLiveSync().catch(...);
    - อ่าน `games/{gameId}` เพื่อเก็บ `gameName`
    - `normalizeSubmission` + `normalizeAnswers` + `validateSubmission` (`src/services/application-model.js`)
    - สร้าง `people`, `personKeys` (เลขประจำตัวนักเรียน) → อ่าน `applicationDedupe/{activityId}__{key}` ทุกคน ถ้ามีแล้ว throw `DUPLICATE`
-   - สุ่ม `applicationCode()` (`PPS-XXXX-XXXX`) ตรวจ `applicationCodes/{code}` ไม่ซ้ำ (retry 5 ครั้ง) → สุ่ม `secret` → `secretHash = hashTrackingSecret(code, secret)` (SHA-256)
-   - **เขียนทั้งหมดใน transaction เดียว**: `applications`, `applicationCodes/{code}`, `applicationDedupe/*`, `tracking/{secretHash}`, `activities/{id}` (`registrationCount + 1`, `<status>Count + 1`), `stats/public` (`increment` ทุกตัวนับ)
+   - สุ่ม `applicationCode()` (`PPS-XXXX-XXXX`) ตรวจ `applicationCodes/{code}` ไม่ซ้ำ (retry 5 ครั้ง) และสุ่ม `verifyCode()` (4 หลัก) ตรวจ `applicationVerifyCodes/{verifyCode}` ไม่ซ้ำ (retry 20 ครั้ง)
+   - **เขียนทั้งหมดใน transaction เดียว**: `applications`, `applicationCodes/{code}`, `applicationVerifyCodes/{verifyCode}`, `applicationDedupe/*`, `tracking/{code}`, `activities/{id}` (`registrationCount + 1`, `<status>Count + 1`), `stats/public` (`increment` ทุกตัวนับ)
    - `status = activity.autoApprove ? 'approved' : 'pending'`
-   - คืน `{ application: { id, code, activityTitle, status, isDemo: false }, secret }` → UI แสดงรหัสใบสมัคร + รหัสติดตามให้ผู้ใช้เก็บไว้
+   - คืน `{ application: { id, code, verifyCode, activityTitle, status, isDemo: false } }` → UI แสดงรหัสตรวจสอบ 4 หลัก + รหัสใบสมัครให้ผู้ใช้เก็บไว้
 4. Error ถูกแปลงผ่าน `toGatewayError()` → `ApplicationError` (เช่น `PERMISSION_DENIED`, `NETWORK`, `REGISTRATION_CLOSED`, `DUPLICATE`, `VALIDATION`)
 
-**Flow ติดตาม (`directGateway.track(code, secret)`):** คำนวณ `hashTrackingSecret(cleanCode, cleanSecret)` → `f.getDoc(f.doc(db, 'tracking', hash))` → คืนสถานะ/หมายเหตุ Admin/วันที่ ไม่ต้องLogin
+**Flow ติดตาม (`directGateway.track(code)`):** ถ้าเป็นเลข 4 หลัก อ่าน `applicationVerifyCodes/{verifyCode}` เพื่อได้ `code` → `f.getDoc(f.doc(db, 'tracking', code))` → คืนสถานะ/หมายเหตุ Admin/วันที่ ไม่ต้อง Login ไม่มี PII
 
 **`directGateway.publicStats()`:** อ่าน `stats/public` (ถ้าไม่มีคืน 0 ทั้งหมด)
 
@@ -141,7 +138,7 @@ startLiveSync().catch(...);
 - Logout → `signOut` + `clearSession()`
 - `syncLiveAuth()` (`src/firebase/live.js`) เริ่ม/หยุด admin listeners ตามสถานะ Login
 
-`src/firebase/repositories.js` implements ทุก repository เดิมบน Firestore และ **ดูแลความสอดคล้องของตัวนับ/Tracking ตอน Admin แก้สถานะหรือลบใบสมัคร** (ปรับ `activities` counters, `stats/public`, `tracking/{hash}`) → **ห้าม deploy Cloud Functions ที่มี Firestore trigger พร้อมโหมดนี้ เพราะตัวนับจะถูกปรับซ้ำ**
+`src/firebase/repositories.js` implements ทุก repository เดิมบน Firestore และ **ดูแลความสอดคล้องของตัวนับ/Tracking ตอน Admin แก้สถานะหรือลบใบสมัคร** (ปรับ `activities` counters, `stats/public`, `tracking/{code}`) → **ไม่มี Cloud Functions ในโปรเจกต์เพื่อไม่ให้ตัวนับถูกปรับซ้ำ**
 
 ---
 
@@ -186,7 +183,7 @@ Secrets ที่ตั้งแล้ว:
 6. `Grant admin claim (optional)` (`if: always()`) → `node functions/scripts/grant-admin.mjs "$ADMIN_UID"` ให้ custom claim `admin: true` ผ่าน firebase-admin (App Check ไม่ต้อง)
 
 ### Firebase Hosting (`firebase.json`)
-- `public: "."` พร้อม `ignore` (`**/.*`, `**/node_modules/**`, `scripts/**`, `functions/**`, `api/**`, `*.md`, `package*.json`, `server.js`, `vercel.json`, `.github/**`, rules files)
+- `public: "."` พร้อม `ignore` (`**/.*`, `**/node_modules/**`, `scripts/**`, `functions/**`, `*.md`, `package*.json`, `server.js`, `vercel.json`, `.github/**`, rules files)
 - headers สำหรับ `sw.js` (`no-cache, no-store, must-revalidate`) และ `X-Content-Type-Options: nosniff` ฯลฯ
 - region ที่ใช้: `asia-southeast1`
 
@@ -197,8 +194,8 @@ Secrets ที่ตั้งแล้ว:
 - ผล: `/src/main.js` → `application/javascript`, `/src/styles/main.css` → `text/css`, `/manifest.webmanifest` → `application/manifest+json`, `/assets/*.png` → `image/png`
 
 ### สิ่งที่ **ห้ามทำ**
-- อย่า deploy `functions/` ที่มี Firestore trigger (ตัวนับซ้ำ)
-- อย่าเปลี่ยน `API_PROVIDER` ไป `vercel` หรือ `firebase-functions` พร้อมกับ `firestore` (คนละเส้นทางกัน)
+- อย่าเพิ่ม `functions/` ที่มี Firestore trigger (ตัวนับซ้ำ)
+- อย่าเพิ่ม backend สำรองที่เขียนตัวนับ/ tracking ซ้ำกับ `direct-gateway.js` + `firestore.rules`
 - อย่าอัปโหลดโค้ดผ่านหน้าเว็บ GitHub ("Add files via upload") เพราะไฟล์ที่ขึ้นต้นด้วยจุด (`.github`, `.firebaserc`, `.gitignore`) จะหาย → ต้อง push ด้วย Git
 
 ---

@@ -2,7 +2,7 @@ import { Repositories } from '../repositories/index.js';
 import { APPLICATION_STATUS_ORDER } from '../config/constants.js';
 import { getOnlineGateway } from './backend-bridge.js';
 import {
-  applicationCode, randomSecret, hashTrackingSecret, constantTimeEqual, uuid, verifyCode,
+  applicationCode, uuid, verifyCode,
 } from '../utilities/crypto.js';
 import { checkTrackingLimit, recordTrackingFailure, resetTrackingLimit } from './tracking-rate-limit.js';
 import { dateKey } from '../utilities/format.js';
@@ -103,8 +103,6 @@ export const ApplicationService = {
         throw new ApplicationError('ไม่สามารถสร้างรหัสตรวจสอบได้ กรุณาลองใหม่', { code: 'VERIFY_CODE_COLLISION' });
       }
     }
-    const secret = randomSecret();
-    const secretHash = await hashTrackingSecret(code, secret);
     const now = new Date().toISOString();
     const autoApprove = Boolean(activity.autoApprove);
 
@@ -123,7 +121,6 @@ export const ApplicationService = {
       answerLabels: Object.fromEntries((activity.customFields ?? []).map((field) => [field.name, field.label])),
       personKeys: studentIds,
       dedupeKey,
-      secretHash,
       status: autoApprove ? 'approved' : 'pending',
       adminNote: autoApprove ? 'อนุมัติอัตโนมัติตามการตั้งค่ากิจกรรม' : '',
       reviewedAt: autoApprove ? now : null,
@@ -151,19 +148,19 @@ export const ApplicationService = {
       isDemo: saved.isDemo,
     });
 
-    return { application: saved, secret };
+    return { application: saved };
   },
 
   /**
-   * Public tracking. Returns only the minimum fields needed to display status;
+   * Public tracking by 4-digit verification code or application code.
+   * Returns only the minimum fields needed to display status;
    * personal data, phone numbers and student IDs are never returned.
    */
-  async track(code, secret) {
+  async track(code) {
     const gateway = getOnlineGateway();
-    if (gateway?.track) return gateway.track(code, secret);
+    if (gateway?.track) return gateway.track(code);
 
     const cleanCode = String(code ?? '').trim().toUpperCase();
-    const cleanSecret = String(secret ?? '').trim().toUpperCase();
     const limit = checkTrackingLimit();
     if (!limit.allowed) {
       throw new ApplicationError(`ตรวจสอบบ่อยเกินไป กรุณารอ ${limit.retryAfter} วินาทีแล้วลองใหม่`, { code: 'RATE_LIMITED' });
@@ -172,11 +169,10 @@ export const ApplicationService = {
     const application = /^\d{4}$/.test(cleanCode)
       ? await Repositories.applications.findByVerifyCode(cleanCode)
       : (cleanCode ? await Repositories.applications.findByCode(cleanCode) : null);
-    const suppliedHash = await hashTrackingSecret(application?.code || cleanCode || 'invalid', cleanSecret || 'invalid');
 
-    if (!application || !constantTimeEqual(suppliedHash, application.secretHash)) {
+    if (!application) {
       recordTrackingFailure();
-      throw new ApplicationError('ไม่พบใบสมัคร หรือรหัสติดตามไม่ถูกต้อง', { code: 'NOT_FOUND' });
+      throw new ApplicationError('ไม่พบใบสมัครจากรหัสที่กรอก', { code: 'NOT_FOUND' });
     }
     resetTrackingLimit();
 

@@ -788,11 +788,6 @@ body {
   background: var(--surface-2);
 }
 
-.credential--secret {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-}
-
 /* -------------------------------- admin -------------------------------- */
 
 .admin-hero {

@@ -4,9 +4,7 @@ import {
   normalizeAnswers, normalizeSubmission, peopleOfSubmission,
   uniqueStudentIds, validateSubmission,
 } from '../services/application-model.js';
-import {
-  applicationCode, hashTrackingSecret, randomSecret, verifyCode,
-} from '../utilities/crypto.js';
+import { applicationCode, verifyCode } from '../utilities/crypto.js';
 import { checkTrackingLimit, recordTrackingFailure, resetTrackingLimit } from '../services/tracking-rate-limit.js';
 
 /**
@@ -73,7 +71,7 @@ export const directGateway = {
 
     try {
       const { db, firestoreMod: f } = await getFirebase();
-      const result = await withTimeout(f.runTransaction(db, async (tx) => {
+      return await withTimeout(f.runTransaction(db, async (tx) => {
         const activityRef = f.doc(db, 'activities', String(activityId));
         const activitySnap = await tx.get(activityRef);
         if (!activitySnap.exists()) {
@@ -112,16 +110,12 @@ export const directGateway = {
         }
 
         let code = '';
-        let secret = '';
-        let secretHash = '';
         let codeRef = null;
         for (let attempt = 0; attempt < 5; attempt += 1) {
           const candidate = applicationCode();
           const ref = f.doc(db, 'applicationCodes', candidate);
           if (!(await tx.get(ref)).exists()) {
             code = candidate;
-            secret = randomSecret();
-            secretHash = await hashTrackingSecret(code, secret);
             codeRef = ref;
             break;
           }
@@ -130,9 +124,8 @@ export const directGateway = {
           throw new ApplicationError('ไม่สามารถสร้างรหัสใบสมัครได้ กรุณาลองใหม่', { code: 'CODE_COLLISION' });
         }
 
-        // 4-digit human-friendly verification code. Uniqueness is enforced
-        // against active submissions via a dedicated single-doc lock, and is
-        // ALWAYS combined with the high-entropy secret for tracking.
+        // 4-digit human-friendly verification code, unique among active
+        // applications via a dedicated single-document lock.
         let shortCode = '';
         let shortRef = null;
         for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -165,7 +158,6 @@ export const directGateway = {
           answerLabels: Object.fromEntries((activity.customFields ?? []).map((field) => [field.name, field.label])),
           personKeys,
           dedupeKey: `${activity.id}::${type}::${personKeys[0] ?? ''}`,
-          secretHash,
           status,
           adminNote: status === 'approved' ? 'อนุมัติอัตโนมัติตามการตั้งค่ากิจกรรม' : '',
           reviewedAt: status === 'approved' ? now : null,
@@ -186,7 +178,7 @@ export const directGateway = {
             activityId: activity.id, studentId: key, applicationId: appRef.id, createdAt: now,
           });
         }
-        tx.set(f.doc(db, 'tracking', secretHash), {
+        tx.set(f.doc(db, 'tracking', code), {
           code,
           verifyCode: shortCode,
           activityTitle: activity.title,
@@ -223,26 +215,19 @@ export const directGateway = {
             status,
             isDemo: false,
           },
-          secret,
         };
       }), 25000, 'บันทึกใบสมัครใช้เวลานานเกินไป กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
-      return result;
     } catch (error) {
       throw toGatewayError(error);
     }
   },
 
   /**
-   * Public status tracking. Requires BOTH the 4-digit verification code (or
-   * legacy application code) AND the high-entropy tracking secret. Returns only
-   * safe status fields; never reads the applications collection.
+   * Public status tracking by 4-digit verification code or application code.
+   * Reads only the PII-free tracking projection; never reads applications.
    */
-  async track(code, secret) {
+  async track(code) {
     const cleanCode = String(code ?? '').trim().toUpperCase();
-    const cleanSecret = String(secret ?? '').trim().toUpperCase();
-    if (!cleanCode || !cleanSecret) {
-      throw new ApplicationError('กรุณากรอกรหัสตรวจสอบและรหัสติดตาม');
-    }
     const limit = checkTrackingLimit();
     if (!limit.allowed) {
       throw new ApplicationError(`ตรวจสอบบ่อยเกินไป กรุณารอ ${limit.retryAfter} วินาทีแล้วลองใหม่`, { code: 'RATE_LIMITED' });
@@ -250,40 +235,41 @@ export const directGateway = {
 
     try {
       const { db, firestoreMod: f } = await getFirebase();
-      let applicationCodeValue = cleanCode;
-      let verifiedShortCode = '';
-
+      let trackingKey = cleanCode;
       if (/^\d{4}$/.test(cleanCode)) {
-        const shortSnap = await withTimeout(
-          f.getDoc(f.doc(db, 'applicationVerifyCodes', cleanCode)), 10000,
-        );
-        if (!shortSnap.exists()) throw new ApplicationError('ไม่พบใบสมัคร หรือรหัสตรวจสอบไม่ถูกต้อง', { code: 'NOT_FOUND' });
-        applicationCodeValue = String(shortSnap.data().code ?? '');
-        verifiedShortCode = cleanCode;
-        if (!applicationCodeValue) throw new ApplicationError('ไม่พบใบสมัคร หรือรหัสตรวจสอบไม่ถูกต้อง', { code: 'NOT_FOUND' });
+        const verifySnap = await f.getDoc(f.doc(db, 'applicationVerifyCodes', cleanCode));
+        if (!verifySnap.exists()) {
+          recordTrackingFailure();
+          throw new ApplicationError('ไม่พบใบสมัครจากรหัสที่กรอก', { code: 'NOT_FOUND' });
+        }
+        trackingKey = String(verifySnap.data()?.code || '').toUpperCase();
+      }
+      if (!/^PPS-\d{4}-[A-Z2-9]{4}$/.test(trackingKey)) {
+        recordTrackingFailure();
+        throw new ApplicationError('ไม่พบใบสมัครจากรหัสที่กรอก', { code: 'NOT_FOUND' });
       }
 
-      const hash = await hashTrackingSecret(applicationCodeValue, cleanSecret);
-      const snapshot = await withTimeout(f.getDoc(f.doc(db, 'tracking', hash)), 10000);
-      if (!snapshot.exists()) {
+      const snap = await withTimeout(f.getDoc(f.doc(db, 'tracking', trackingKey)), 12000);
+      if (!snap.exists()) {
         recordTrackingFailure();
-        throw new ApplicationError('ไม่พบใบสมัคร หรือรหัสติดตามไม่ถูกต้อง', { code: 'NOT_FOUND' });
+        throw new ApplicationError('ไม่พบใบสมัครจากรหัสที่กรอก', { code: 'NOT_FOUND' });
       }
-      const data = snapshot.data();
       resetTrackingLimit();
+      const data = snap.data() || {};
       return {
         code: data.code,
-        verifyCode: data.verifyCode ?? verifiedShortCode,
+        verifyCode: data.verifyCode ?? '',
         activityTitle: data.activityTitle,
         gameName: data.gameName,
         type: data.type,
         status: data.status,
-        adminNote: data.adminNote ?? '',
-        submittedAt: data.submittedAt ?? null,
-        reviewedAt: data.reviewedAt ?? null,
-        isDemo: false,
+        adminNote: data.adminNote || '',
+        submittedAt: data.submittedAt?.toDate?.().toISOString?.() || data.submittedAt || null,
+        reviewedAt: data.reviewedAt?.toDate?.().toISOString?.() || data.reviewedAt || null,
+        isDemo: Boolean(data.isDemo),
       };
     } catch (error) {
+      if (error instanceof ApplicationError) throw error;
       throw toGatewayError(error);
     }
   },

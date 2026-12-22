@@ -51,7 +51,7 @@ export async function announcementDetailPage(ctx) {
           <div class="aside-card aside-card--cta">
             <span class="aside-card__icon">${icon('clipboard', { size: 22 })}</span>
             <h3>มีใบสมัครอยู่แล้ว?</h3>
-            <p>ตรวจสอบสถานะใบสมัครด้วยรหัสใบสมัครและรหัสติดตาม</p>
+            <p>ตรวจสอบสถานะใบสมัครด้วยรหัสตรวจสอบ 4 หลักหรือรหัสใบสมัคร</p>
             <a class="btn btn--secondary btn--sm" href="#/track">ติดตามใบสมัคร ${icon('arrowRight', { size: 15 })}</a>
           </div>
         </aside>

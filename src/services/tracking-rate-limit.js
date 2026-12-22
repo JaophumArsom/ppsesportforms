@@ -3,9 +3,9 @@
  *
  * On the Spark free plan there is no server-side endpoint, so client throttling
  * cannot stop a determined attacker who clears storage or uses another device.
- * Security therefore does NOT rely on this limiter: tracking always requires
- * the high-entropy tracking secret in addition to the 4-digit verification
- * code, and tracking projections contain no personal data.
+ * Security therefore does NOT rely on this limiter: tracking lookups read only
+ * the PII-free projection keyed by the application code (resolved from the
+ * 4-digit verification code), never the applications collection.
  */
 const STORAGE_KEY = 'pps.esports.tracking.attempts';
 const WINDOW_MS = 60 * 1000;

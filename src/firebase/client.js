@@ -1,4 +1,4 @@
-import { FIREBASE_SDK_VERSION, firebaseConfig, FUNCTIONS_REGION } from '../config/firebase-config.js';
+import { FIREBASE_SDK_VERSION, firebaseConfig } from '../config/firebase-config.js';
 
 /**
  * Lazily loads the Firebase modular SDK from the official CDN.
@@ -17,21 +17,18 @@ export async function getFirebase() {
     authMod,
     firestoreMod,
     storageMod,
-    functionsMod,
   ] = await Promise.all([
     import(`${BASE}/firebase-app.js`),
     import(`${BASE}/firebase-auth.js`),
     import(`${BASE}/firebase-firestore.js`),
     import(`${BASE}/firebase-storage.js`),
-    import(`${BASE}/firebase-functions.js`),
   ]);
 
   const app = initializeApp(firebaseConfig);
   const auth = authMod.getAuth(app);
   const db = firestoreMod.getFirestore(app);
   const storage = storageMod.getStorage(app);
-  const functions = functionsMod.getFunctions(app, FUNCTIONS_REGION);
 
-  bundle = { app, auth, db, storage, functions, authMod, firestoreMod, storageMod, functionsMod };
+  bundle = { app, auth, db, storage, authMod, firestoreMod, storageMod };
   return bundle;
 }

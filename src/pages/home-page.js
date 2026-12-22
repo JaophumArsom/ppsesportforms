@@ -61,7 +61,7 @@ export async function homePage(ctx) {
         </a>
 
         <h1 class="hero__title">ระบบสมัคร<br>ร่วมกิจกรรม<span class="hero__period">.</span></h1>
-        <p class="hero__lead">เลือกกิจกรรมที่เปิดรับสมัคร กรอกข้อมูลให้ครบ แล้วเก็บรหัสติดตามไว้ตรวจสอบสถานะใบสมัครของคุณ</p>
+        <p class="hero__lead">เลือกกิจกรรมที่เปิดรับสมัคร กรอกข้อมูลให้ครบ แล้วเก็บรหัสตรวจสอบ 4 หลักไว้ตรวจสอบสถานะใบสมัครของคุณ</p>
 
         <div class="hero__actions">
           <a class="btn btn--primary btn--lg" href="#/activities?state=open">ดูกิจกรรมที่เปิดรับ ${icon('arrowRight', { size: 17 })}</a>
@@ -110,7 +110,7 @@ export async function homePage(ctx) {
             <p class="eyebrow"><span class="eyebrow__line"></span>APPLICATION STATUS</p>
             <h2>ติดตามใบสมัคร<span class="dot-accent">.</span></h2>
             <p>ตรวจสอบสถานะการสมัครและรายละเอียดการเข้าร่วมกิจกรรม</p>
-            <span class="track-cta__note">${icon('key', { size: 14 })} ใช้รหัสใบสมัครและรหัสติดตามของคุณ</span>
+            <span class="track-cta__note">${icon('key', { size: 14 })} ใช้รหัสตรวจสอบ 4 หลักหรือรหัสใบสมัครของคุณ</span>
           </div>
           <div class="track-cta__actions">
             <a class="btn btn--light btn--lg" href="#/track">ติดตามสถานะ ${icon('arrowRight', { size: 17 })}</a>

@@ -234,6 +234,13 @@ export class FirebaseApplicationRepository extends FirestoreRepository {
     return items[0] ?? null;
   }
 
+  async findByVerifyCode(code) {
+    const clean = String(code ?? '').trim();
+    if (!/^\d{4}$/.test(clean)) return null;
+    const items = await this.where('verifyCode', '==', clean);
+    return items[0] ?? null;
+  }
+
   async getByStatus(status) {
     return this.where('status', '==', status);
   }
@@ -323,8 +330,8 @@ export class FirebaseApplicationRepository extends FirestoreRepository {
 
   /** Keeps the tracking projection and public counters in sync with admin edits. */
   syncAdminChanges(batch, db, f, current, next) {
-    if (current.secretHash) {
-      batch.set(f.doc(db, 'tracking', current.secretHash), this.trackingProjection(next));
+    if (current.code) {
+      batch.set(f.doc(db, 'tracking', current.code), this.trackingProjection(next));
     }
 
     const statusChanged = next.status && next.status !== current.status;
@@ -378,7 +385,7 @@ export class FirebaseApplicationRepository extends FirestoreRepository {
     const batch = f.writeBatch(db);
     batch.delete(appRef);
 
-    if (current.secretHash) batch.delete(f.doc(db, 'tracking', current.secretHash));
+    if (current.code) batch.delete(f.doc(db, 'tracking', current.code));
 
     const statsUpdates = { total: f.increment(-1) };
     if (current.status && Object.prototype.hasOwnProperty.call(STATUSES, current.status)) {

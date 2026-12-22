@@ -50,6 +50,7 @@ export function toApplicationExportRow(application) {
     .join(' | ');
   return {
     code: application.code,
+    verifyCode: application.verifyCode ?? '',
     activityTitle: application.activityTitle,
     gameName: application.gameName,
     typeLabel: typeLabel(application.type),

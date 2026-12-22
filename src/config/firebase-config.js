@@ -23,17 +23,6 @@ export const firebaseConfig = {
  */
 export const BACKEND_MODE = 'firebase';
 
-/** Region used by Cloud Functions (only when API_PROVIDER === 'firebase-functions'). */
-export const FUNCTIONS_REGION = 'asia-southeast1';
-
-/**
- * Which path powers public submission/tracking in online mode:
- *   'firestore'         = direct Firestore + rules (Spark free, no server, realtime)
- *   'vercel'            = /api routes on Vercel (free Hobby, needs env vars)
- *   'firebase-functions'= Firebase Cloud Functions (requires Blaze)
- */
-export const API_PROVIDER = 'firestore';
-
 /**
  * Online login aliases.
  * The login form keeps the familiar "username / password" experience.

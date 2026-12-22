@@ -110,7 +110,7 @@ service cloud.firestore {
         isPublic()
         && request.resource.data.keys().hasAll([
           'code', 'verifyCode', 'activityId', 'activityTitle', 'type', 'status',
-          'personKeys', 'secretHash', 'answers', 'submittedAt', 'source', 'isDemo'
+          'personKeys', 'answers', 'submittedAt', 'source', 'isDemo'
         ])
         && request.resource.data.code is string
         && request.resource.data.code.matches('^PPS-[0-9]{4}-[A-Z2-9]{4}$')
@@ -119,8 +119,6 @@ service cloud.firestore {
         && request.resource.data.answers is map
         && request.resource.data.answers.size() <= 50
         && request.resource.data.answers.values().all(value, isValidAnswerValue(value))
-        && request.resource.data.secretHash is string
-        && request.resource.data.secretHash.size() == 64
         && request.resource.data.personKeys is list
         && request.resource.data.personKeys.size() >= 1
         && request.resource.data.personKeys.size() <= 30
@@ -131,19 +129,22 @@ service cloud.firestore {
       );
     }
 
-    // Tracking projection: no personal data, keyed by SHA-256(code:secret).
-    // Only direct get by hash is allowed (no public listing/enumeration).
-    match /tracking/{trackingHash} {
+    // Tracking projection: no personal data, keyed by the application code.
+    // Only direct get by known code is allowed (no public listing/enumeration).
+    // A 4-digit verifyCode resolves to its application code via
+    // applicationVerifyCodes/{verifyCode} before reading this document.
+    match /tracking/{trackingKey} {
       allow get: if true;
       allow list: if false;
       allow create: if isAdmin() || (
         isPublic()
+        && trackingKey.matches('^PPS-[0-9]{4}-[A-Z2-9]{4}$')
         && request.resource.data.keys().hasOnly([
           'code', 'verifyCode', 'activityTitle', 'gameName', 'type', 'status',
           'adminNote', 'submittedAt', 'reviewedAt', 'isDemo'
         ])
+        && request.resource.data.code == trackingKey
         && isValidStatus(request.resource.data.status)
-        && request.resource.data.code is string
         && request.resource.data.verifyCode is string
         && request.resource.data.verifyCode.matches('^[0-9]{4}$')
       );

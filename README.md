@@ -31,7 +31,7 @@ PPS ESPORTS LOCAL เป็นแอปพลิเคชันเว็บแ�
 
 - นักเรียนดูกิจกรรม ประกาศ และรายละเอียดกิจกรรม
 - สมัครกิจกรรมได้ทั้งแบบรายบุคคลและแบบทีม พร้อมฟอร์มคำถามที่สร้างจาก Schema ของกิจกรรม
-- ติดตามสถานะใบสมัครด้วยรหัสใบสมัคร + รหัสติดตาม
+- ติดตามสถานะใบสมัครด้วยรหัสตรวจสอบ 4 หลัก หรือรหัสใบสมัคร
 - ผู้ดูแลจัดการกิจกรรม เกม ใบสมัคร ประกาศ การตั้งค่า และสำรองข้อมูลผ่าน Admin Console
 
 ข้อมูลทั้งหมดเก็บใน **IndexedDB** ของเบราว์เซอร์เครื่องนั้น ไม่มีข้อมูลถูกส่งออกไปยังเซิร์ฟเวอร์ใด ๆ
@@ -103,7 +103,7 @@ npm run check
 - **Activities** – ค้นหา, กรองตามเกม/ประเภท/สถานะ, เรียงลำดับ, แยกเปิดรับสมัคร/ปิดรับสมัคร
 - **Activity Details** – ภาพปก, รายละเอียด, คุณสมบัติ, กติกา, ช่วงรับสมัคร, จำนวนรับ, ความจุ, ปุ่มสมัคร
 - **Announcements** – ประกาศข่าวสาร/การแข่งขัน/ผลคัดเลือก/ผลการแข่งขัน พร้อมหน้ารายละเอียด (เข้าถึงผ่าน route `#/announcements` โดยตรง; ไม่แสดงในเมนูหลักเพื่อให้หน้าเว็บกระชับ)
-- **Application Tracking** – ตรวจสอบด้วยรหัสใบสมัครและรหัสติดตาม แสดงสถานะและหมายเหตุจากผู้ดูแลโดยไม่เปิดเผยข้อมูลส่วนตัว
+- **Application Tracking** – ตรวจสอบด้วยรหัสตรวจสอบ 4 หลักหรือรหัสใบสมัคร แสดงสถานะและหมายเหตุจากผู้ดูแลโดยไม่เปิดเผยข้อมูลส่วนตัว
 
 ### ระบบสมัคร
 
@@ -111,7 +111,7 @@ npm run check
 - ฟอร์มคำถามแบบ Dynamic จาก Schema: `text`, `number`, `phone`, `email`, `date`, `time`, `url`, `select`, `radio`, `checkbox`, `multiselect`, `textarea`
 - กำหนด label, placeholder, description, required, options, default value, validation (min/max, ความยาว, จำนวนตัวเลือกขั้นต่ำ/สูงสุด, regex + ข้อความแจ้ง) และลำดับฟิลด์ได้
 - ตรวจสอบข้อมูล, เบอร์โทร, เลขประจำตัว, จำนวนสมาชิก, การสมัครซ้ำ (ตามเลขประจำตัวทุกคน), ช่วงเวลา, จำนวนรับ และป้องกันการส่งซ้ำ
-- สร้างรหัสใบสมัคร + รหัสติดตาม (แสดงครั้งเดียว) และบันทึกลง IndexedDB
+- สร้างรหัสใบสมัคร + รหัสตรวจสอบ 4 หลัก และบันทึกลง IndexedDB
 
 ### Admin Console
 
@@ -135,29 +135,21 @@ ppsesportforms/
 ├─ server.js                   # Local static server (ไม่มี dependency)
 ├─ package.json
 ├─ vercel.json                 # Vercel headers / static config
-├─ firebase.json               # Hosting / Firestore / Storage / Functions / Emulators
+├─ firebase.json               # Hosting / Firestore / Storage / Emulators
 ├─ firestore.rules             # Rules สำหรับสมัครออนไลน์แบบฟรี (Spark)
 ├─ firestore.indexes.json
 ├─ storage.rules
 ├─ DEPLOYMENT.md               # คู่มือ GitHub → Firebase (3 ขั้นตอน)
-├─ api/                        # ทางเลือก: Vercel Serverless API
-│  ├─ _admin.js
-│  ├─ _core.js
-│  ├─ _http.js
-│  ├─ submit-application.js
-│  ├─ track-application.js
-│  └─ public-stats.js
 ├─ .github/
 │  └─ workflows/
 │     ├─ ci.yml
 │     └─ deploy.yml             # Auto-deploy ทุกครั้งที่ push main
-├─ functions/                  # Online backend (Cloud Functions)
-│  ├─ index.js
-│  ├─ package.json
-│  └─ scripts/grant-admin.mjs
+├─ functions/
+│  └─ scripts/grant-admin.mjs   # ให้สิทธิ์ admin claim ผ่าน firebase-admin
 ├─ assets/
 │  ├─ logo.svg
-│  ├─ team-logo-64.png
+│  ├─ team-logo-16.png
+│  ├─ team-logo-32.png
 │  ├─ team-logo-192.png
 │  └─ team-logo-512.png
 ├─ scripts/
@@ -291,7 +283,7 @@ npm run precache
 2. **ไม่มี Server-side Enforcement** – Validation และการจำกัดสิทธิ์ทั้งหมดเป็น Client-side ไม่ควรนำขึ้นอินเทอร์เน็ตโดยไม่มี Backend/Auth จริง
 3. **ข้อมูลไม่ได้เข้ารหัสตอนเก็บ (No encryption at rest)** – ใครที่เข้าถึงโปรไฟล์เบราว์เซอร์หรือไฟล์ดิสก์ของเครื่องอาจอ่านข้อมูลได้
 4. **รหัสผ่านผู้ดูแล** ถูกแฮชด้วย PBKDF2-SHA256 (210,000 รอบ + salt) ไม่เก็บข้อความธรรมดา
-5. **รหัสติดตามใบสมัคร (Tracking Secret)** ถูกเก็บเป็น SHA-256 hash ไม่สามารถแสดงซ้ำได้ รหัสใบสมัคร + รหัสติดตามใช้ตรวจสอบสถานะโดยไม่เปิดเผยข้อมูลส่วนตัว
+5. **การติดตามสถานะ** ใช้รหัสตรวจสอบ 4 หลักหรือรหัสใบสมัคร และอ่านเฉพาะ projection ที่ไม่มีข้อมูลส่วนตัว (`tracking/{code}`) ไม่มีการอ่านคอลเลกชัน `applications` จากฝั่งสาธารณะ
 6. **Session** เก็บใน `sessionStorage` อายุ 8 ชั่วโมง และล้างเมื่อปิดแท็บ
 7. **HTML Escaping** – เทมเพลต UI escape ข้อมูลที่แทรกโดยค่าเริ่มต้น ไม่ render HTML จากผู้ใช้ ยกเว้น SVG ที่ระบบสร้างเอง
 8. **Audit Log** – บันทึกการกระทำของผู้ดูแล (สร้าง/แก้ไข/ลบ/เปลี่ยนสถานะ/นำเข้า/สำรอง) แต่ไม่บันทึกรหัสผ่านหรือ secret
